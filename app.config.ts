@@ -4,6 +4,16 @@ const googleMapsIosApiKey = process.env.GOOGLE_MAPS_IOS_API_KEY;
 const googleMapsAndroidApiKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 const serverUrl = process.env.SERVER_URL;
 
+if (process.env.EAS_BUILD_PROFILE === 'production') {
+  if (
+    !serverUrl ||
+    !URL.canParse(serverUrl) ||
+    new URL(serverUrl).protocol !== 'https:'
+  ) {
+    throw new Error('Set SERVER_URL to the HTTPS API URL in EAS production.');
+  }
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: '道すがら',
@@ -38,6 +48,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     typedRoutes: true,
   },
   extra: {
+    ...config.extra,
     serverUrl: serverUrl ?? null,
   },
 });
