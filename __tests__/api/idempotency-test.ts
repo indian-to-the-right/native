@@ -1,25 +1,25 @@
-import {
-  createClient,
-  createFetchMock,
-  mockResponse,
-  requestInit,
-} from '../../test-utils/api';
+import { ApiClient, type FetchInit } from '@/api/client';
 
 test('送信失敗後の同じ内容の再送では同じ Idempotency-Key を使う', async () => {
-  const fetchMock = createFetchMock()
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(
-      mockResponse({
-        status: 201,
-        body: {
+      new Response(
+        JSON.stringify({
           id: 'ride-1',
           started_at: '2026-09-12T09:00:00+09:00',
           status: 'recording',
           stops: [],
-        },
-      }),
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
     );
-  const client = createClient(fetchMock);
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    getAccessToken: () => 'token-123',
+    fetchImpl: fetchMock,
+  });
   const input = { started_at: '2026-09-12T09:00:00+09:00' };
 
   await expect(client.startRide(input)).rejects.toMatchObject({
@@ -27,8 +27,8 @@ test('送信失敗後の同じ内容の再送では同じ Idempotency-Key を使
   });
   await client.startRide(input);
 
-  const firstKey = requestInit(fetchMock, 0).headers['Idempotency-Key'];
-  const secondKey = requestInit(fetchMock, 1).headers['Idempotency-Key'];
+  const firstKey = fetchMock.mock.calls[0][1].headers['Idempotency-Key'];
+  const secondKey = fetchMock.mock.calls[1][1].headers['Idempotency-Key'];
   expect(firstKey).toMatch(
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   );
@@ -36,32 +36,37 @@ test('送信失敗後の同じ内容の再送では同じ Idempotency-Key を使
 });
 
 test('内容が違う再送と成功後の操作では別の Idempotency-Key を使う', async () => {
-  const fetchMock = createFetchMock()
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
     .mockRejectedValueOnce(new Error('offline'))
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(
-      mockResponse({
-        status: 201,
-        body: {
+      new Response(
+        JSON.stringify({
           id: 'ride-1',
           started_at: '2026-09-12T09:00:00+09:00',
           status: 'recording',
           stops: [],
-        },
-      }),
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
     .mockResolvedValueOnce(
-      mockResponse({
-        status: 201,
-        body: {
+      new Response(
+        JSON.stringify({
           id: 'ride-2',
           started_at: '2026-09-12T10:00:00+09:00',
           status: 'recording',
           stops: [],
-        },
-      }),
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
     );
-  const client = createClient(fetchMock);
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    getAccessToken: () => 'token-123',
+    fetchImpl: fetchMock,
+  });
 
   await expect(
     client.startRide({ started_at: '2026-09-12T09:00:00+09:00' }),
@@ -81,15 +86,20 @@ test('内容が違う再送と成功後の操作では別の Idempotency-Key を
 });
 
 test('createPost でも失敗後の同じ内容の再送で同じ Idempotency-Key を使う', async () => {
-  const fetchMock = createFetchMock()
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(
-      mockResponse({
+      new Response(JSON.stringify({ id: 'post-1', visibility: 'friends' }), {
         status: 201,
-        body: { id: 'post-1', visibility: 'friends' },
+        headers: { 'Content-Type': 'application/json' },
       }),
     );
-  const client = createClient(fetchMock);
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    getAccessToken: () => 'token-123',
+    fetchImpl: fetchMock,
+  });
   const input = { text: '海沿いを走ってきました。' };
 
   await expect(client.createPost(input)).rejects.toMatchObject({
@@ -97,8 +107,8 @@ test('createPost でも失敗後の同じ内容の再送で同じ Idempotency-Ke
   });
   await client.createPost(input);
 
-  const firstKey = requestInit(fetchMock, 0).headers['Idempotency-Key'];
-  const secondKey = requestInit(fetchMock, 1).headers['Idempotency-Key'];
+  const firstKey = fetchMock.mock.calls[0][1].headers['Idempotency-Key'];
+  const secondKey = fetchMock.mock.calls[1][1].headers['Idempotency-Key'];
   expect(firstKey).toBeDefined();
   expect(secondKey).toBe(firstKey);
   expect(fetchMock.mock.calls[1][0]).toBe('http://127.0.0.1:8000/v1/posts');

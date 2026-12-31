@@ -1,21 +1,32 @@
+import { ApiClient, type FetchInit } from '@/api/client';
 import { ApiError } from '@/api/errors';
-import {
-  createClient,
-  createFetchMock,
-  mockResponse,
-  requestInit,
-} from '../../test-utils/api';
 
 test('本人向け API は Bearer トークンを付け、公開 API と認証 API には付けない', async () => {
-  const fetchMock = createFetchMock()
-    .mockResolvedValueOnce(mockResponse({ body: { id: 'account-1' } }))
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
     .mockResolvedValueOnce(
-      mockResponse({ body: { items: [], next_cursor: null } }),
+      new Response(JSON.stringify({ id: 'account-1' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
     )
     .mockResolvedValueOnce(
-      mockResponse({ status: 200, body: { access_token: 'token-next' } }),
+      new Response(JSON.stringify({ items: [], next_cursor: null }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ access_token: 'token-next' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
     );
-  const client = createClient(fetchMock);
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    getAccessToken: () => 'token-123',
+    fetchImpl: fetchMock,
+  });
 
   await client.request({ method: 'GET', path: '/me' });
   await client.request({
@@ -29,48 +40,58 @@ test('本人向け API は Bearer トークンを付け、公開 API と認証 A
     body: { email: 'umi@example.com', password: 'secret-password' }, // gitleaks:allow
   });
 
-  const meHeaders = requestInit(fetchMock, 0).headers;
-  const publicHeaders = requestInit(fetchMock, 1).headers;
-  const loginHeaders = requestInit(fetchMock, 2).headers;
-
   expect(fetchMock.mock.calls[0][0]).toBe('http://127.0.0.1:8000/v1/me');
-  expect(meHeaders.Authorization).toBe('Bearer token-123');
+  expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
+    'Bearer token-123',
+  );
   expect(fetchMock.mock.calls[1][0]).toBe(
     'http://127.0.0.1:8000/v1/public/posts?limit=20',
   );
-  expect(publicHeaders.Authorization).toBeUndefined();
+  expect(fetchMock.mock.calls[1][1].headers.Authorization).toBeUndefined();
   expect(fetchMock.mock.calls[2][0]).toBe(
     'http://127.0.0.1:8000/v1/auth/login',
   );
-  expect(loginHeaders.Authorization).toBeUndefined();
-  expect(loginHeaders['Content-Type']).toBe('application/json');
+  expect(fetchMock.mock.calls[2][1].headers.Authorization).toBeUndefined();
+  expect(fetchMock.mock.calls[2][1].headers['Content-Type']).toBe(
+    'application/json',
+  );
 });
 
 test('422 の項目別メッセージと 429 の Retry-After を ApiError で返す', async () => {
-  const fetchMock = createFetchMock()
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
     .mockResolvedValueOnce(
-      mockResponse({
-        status: 422,
-        body: {
+      new Response(
+        JSON.stringify({
           code: 'validation_error',
           message: '入力内容を確認してください。',
           issues: [
             { field: 'email', message: 'メールアドレスが正しくありません。' },
           ],
-        },
-      }),
+        }),
+        { status: 422, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
     .mockResolvedValueOnce(
-      mockResponse({
-        status: 429,
-        headers: {
-          'Content-Type': 'application/json',
-          'Retry-After': '30',
+      new Response(
+        JSON.stringify({
+          code: 'rate_limited',
+          message: '少し待ってください。',
+        }),
+        {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': '30',
+          },
         },
-        body: { code: 'rate_limited', message: '少し待ってください。' },
-      }),
+      ),
     );
-  const client = createClient(fetchMock);
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    getAccessToken: () => 'token-123',
+    fetchImpl: fetchMock,
+  });
 
   const validationError = await client
     .request({
@@ -98,20 +119,25 @@ test('422 の項目別メッセージと 429 の Retry-After を ApiError で返
 });
 
 test('204 は本文なしで返し、multipart は Content-Type を固定しない', async () => {
-  const fetchMock = createFetchMock()
-    .mockResolvedValueOnce(mockResponse({ status: 204, headers: {} }))
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
     .mockResolvedValueOnce(
-      mockResponse({
-        status: 201,
-        body: {
+      new Response(
+        JSON.stringify({
           id: 'photo-1',
           content_type: 'image/jpeg',
           width_px: 1440,
           height_px: 1080,
-        },
-      }),
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
     );
-  const client = createClient(fetchMock);
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    getAccessToken: () => 'token-123',
+    fetchImpl: fetchMock,
+  });
 
   const result = await client.request({
     method: 'POST',
@@ -125,40 +151,53 @@ test('204 は本文なしで返し、multipart は Content-Type を固定しな�
   const photo = await client.uploadPhoto(formData);
   expect(photo.id).toBe('photo-1');
 
-  const uploadInit = requestInit(fetchMock, 1);
+  const uploadInit = fetchMock.mock.calls[1][1];
   expect(uploadInit.body).toBe(formData);
   expect(uploadInit.headers['Content-Type']).toBeUndefined();
 });
 
 test('画像レスポンスは Blob として返し、公開写真には認証を付けない', async () => {
-  const imageBlob = new Blob(['abc']);
-  const fetchMock = createFetchMock().mockResolvedValue(
-    mockResponse({
-      headers: { 'Content-Type': 'image/jpeg' },
-      blob: imageBlob,
-    }),
-  );
-  const client = createClient(fetchMock);
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockResolvedValue(
+      new Response(new Blob(['abc'], { type: 'image/jpeg' }), {
+        headers: { 'Content-Type': 'image/jpeg' },
+      }),
+    );
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    getAccessToken: () => 'token-123',
+    fetchImpl: fetchMock,
+  });
 
   const photo = await client.getPublicPhoto('post-1', 'photo-1');
 
-  expect(photo).toBe(imageBlob);
+  expect(await photo.text()).toBe('abc');
   expect(fetchMock.mock.calls[0][0]).toBe(
     'http://127.0.0.1:8000/v1/public/posts/post-1/photos/photo-1',
   );
-  expect(requestInit(fetchMock).headers.Authorization).toBeUndefined();
+  expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
 });
 
 test('秘密情報や送信内容をログに出さない', async () => {
   const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
   const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-  const fetchMock = createFetchMock().mockResolvedValueOnce(
-    mockResponse({
-      status: 401,
-      body: { code: 'unauthorized', message: '認証情報を確認してください。' },
-    }),
-  );
-  const client = createClient(fetchMock, () => 'secret-token');
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          code: 'unauthorized',
+          message: '認証情報を確認してください。',
+        }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    getAccessToken: () => 'secret-token',
+    fetchImpl: fetchMock,
+  });
 
   try {
     const error = await client
