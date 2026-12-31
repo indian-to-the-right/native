@@ -11,7 +11,8 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "test": "jest"
+    "test": "jest",
+    "generate:api": "kubb generate --no-lockfile"
   },
   "dependencies": {
     "expo": "~58.1.5",
@@ -32,11 +33,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@kubb/plugin-ts": "^6.0.18",
     "@testing-library/react-native": "^14.2.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.18",
+    "kubb": "^5.45.7",
     "typescript": "~6.0.3"
   },
   "jest": {

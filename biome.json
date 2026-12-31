@@ -14,7 +14,8 @@
       "!**/.expo",
       "!**/expo-env.d.ts",
       "!**/openapi.yaml",
-      "!**/package-lock.json"
+      "!**/package-lock.json",
+      "!**/src/api/generated"
     ]
   },
   "formatter": {
@@ -31,7 +32,10 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "nursery": {
+        "noUnsafeTypeAssertion": "error"
+      }
     }
   }
 }

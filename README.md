@@ -29,6 +29,17 @@ cp .env.production.example .env.production.local
 
 Google Web サービス用のサーバーキーはサーバー側で管理し、アプリに含めない
 
+## ディレクトリ構成
+
+`native` と `backend` を同じ親ディレクトリに並べて clone する。
+OpenAPI の正本は `backend/docs/openapi.yaml` に置く。
+API の型を再生成するときは `npm run generate:api` を実行する。
+
+```text
+├── backend/
+└── native/
+```
+
 ## 開発ビルド
 
 ```sh
