@@ -1,4 +1,4 @@
-import TopTabs from 'expo-router/js-top-tabs';
+import { TopTabs } from 'expo-router/js-top-tabs';
 
 export const unstable_settings = {
   anchor: 'friend',

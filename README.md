@@ -19,10 +19,10 @@ cp .env.production.example .env.production.local
 
 ### 環境変数
 
-| 変数 | 内容 |
-| --- | --- |
-| `SERVER_URL` | アプリが接続するサーバーの URL |
-| `GOOGLE_MAPS_IOS_API_KEY` | iOS の Google Maps SDK 用キー |
+| 変数                          | 内容                              |
+| ----------------------------- | --------------------------------- |
+| `SERVER_URL`                  | アプリが接続するサーバーの URL    |
+| `GOOGLE_MAPS_IOS_API_KEY`     | iOS の Google Maps SDK 用キー     |
 | `GOOGLE_MAPS_ANDROID_API_KEY` | Android の Google Maps SDK 用キー |
 
 Google Web サービス用のサーバーキーはサーバー側で管理し、アプリに含めない
