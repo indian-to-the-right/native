@@ -72,6 +72,34 @@ function isErrorBody(value: unknown): value is ErrorBody {
   );
 }
 
+const DEFAULT_NETWORK_ERROR_MESSAGE = '通信に失敗しました。';
+const SERVER_URL_MISSING_MESSAGE = 'サーバーの URL が設定されていません。';
+const INVALID_RESPONSE_MESSAGE = '応答を読み取れませんでした。';
+
+export function createServerUrlMissingError(): ApiError {
+  return new ApiError({
+    status: 0,
+    code: 'server_url_missing',
+    message: SERVER_URL_MISSING_MESSAGE,
+  });
+}
+
+export function createNetworkError(): ApiError {
+  return new ApiError({
+    status: 0,
+    code: 'network_error',
+    message: DEFAULT_NETWORK_ERROR_MESSAGE,
+  });
+}
+
+export function createInvalidResponseError(status = 0): ApiError {
+  return new ApiError({
+    status,
+    code: 'invalid_response',
+    message: INVALID_RESPONSE_MESSAGE,
+  });
+}
+
 export function parseErrorBody(
   status: number,
   body: unknown,
@@ -90,7 +118,7 @@ export function parseErrorBody(
   return new ApiError({
     status,
     code: `http_${status}`,
-    message: '通信に失敗しました。',
+    message: DEFAULT_NETWORK_ERROR_MESSAGE,
     retryAfterSeconds,
   });
 }

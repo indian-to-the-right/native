@@ -10,7 +10,14 @@ export {
   type FetchResponse,
   type HttpMethod,
 } from './client';
-export { ApiError, parseErrorBody, parseRetryAfter } from './errors';
+export {
+  ApiError,
+  createInvalidResponseError,
+  createNetworkError,
+  createServerUrlMissingError,
+  parseErrorBody,
+  parseRetryAfter,
+} from './errors';
 export {
   createIdempotencyKey,
   IdempotencyKeyStore,

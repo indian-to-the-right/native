@@ -219,3 +219,49 @@ test('秘密情報や送信内容をログに出さない', async () => {
     errorSpy.mockRestore();
   }
 });
+
+test('URL 未設定・通信失敗・不正レスポンスを ApiError として返す', async () => {
+  const unconfiguredClient = new ApiClient({
+    serverUrl: '',
+    fetchImpl: jest.fn(),
+  });
+  const missingUrlError = await unconfiguredClient
+    .request({ method: 'GET', path: '/me' })
+    .catch((error: unknown) => error);
+  expect(missingUrlError).toBeInstanceOf(ApiError);
+  expect(missingUrlError).toMatchObject({
+    status: 0,
+    code: 'server_url_missing',
+  });
+
+  const networkFailClient = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    fetchImpl: jest.fn().mockRejectedValueOnce(new TypeError('Failed')),
+  });
+  const networkError = await networkFailClient
+    .request({ method: 'GET', path: '/me' })
+    .catch((error: unknown) => error);
+  expect(networkError).toBeInstanceOf(ApiError);
+  expect(networkError).toMatchObject({
+    status: 0,
+    code: 'network_error',
+  });
+
+  const invalidJsonClient = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    fetchImpl: jest.fn().mockResolvedValueOnce(
+      new Response('{invalid-json', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ),
+  });
+  const invalidJsonError = await invalidJsonClient
+    .request({ method: 'GET', path: '/me' })
+    .catch((error: unknown) => error);
+  expect(invalidJsonError).toBeInstanceOf(ApiError);
+  expect(invalidJsonError).toMatchObject({
+    status: 200,
+    code: 'invalid_response',
+  });
+});

@@ -7,5 +7,10 @@ export default defineConfig({
     path: './src/api/generated',
     clean: true,
   },
-  plugins: [pluginTs({ operations: 'export' })],
+  plugins: [
+    pluginTs({
+      output: { path: 'types', barrel: { type: 'all' } },
+      operations: 'export',
+    }),
+  ],
 });

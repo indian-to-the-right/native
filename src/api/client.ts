@@ -1,5 +1,10 @@
 import { getConfiguredServerUrl } from './config';
-import { ApiError, parseErrorBody } from './errors';
+import {
+  createInvalidResponseError,
+  createNetworkError,
+  createServerUrlMissingError,
+  parseErrorBody,
+} from './errors';
 import { IdempotencyKeyStore } from './idempotency';
 import type {
   CreatePostInput,
@@ -106,11 +111,7 @@ export class ApiClient {
   }: ApiRequestOptions): Promise<T | undefined> {
     const serverUrl = this.serverUrl ?? getConfiguredServerUrl();
     if (!serverUrl) {
-      throw new ApiError({
-        status: 0,
-        code: 'server_url_missing',
-        message: 'サーバーの URL が設定されていません。',
-      });
+      throw createServerUrlMissingError();
     }
 
     const requestHeaders: Record<string, string> = {
@@ -147,11 +148,7 @@ export class ApiClient {
         init,
       );
     } catch {
-      throw new ApiError({
-        status: 0,
-        code: 'network_error',
-        message: '通信に失敗しました。',
-      });
+      throw createNetworkError();
     }
 
     if (!response.ok) {
@@ -176,11 +173,7 @@ export class ApiClient {
       try {
         return asResponseType<T>(await response.json());
       } catch {
-        throw new ApiError({
-          status: response.status,
-          code: 'invalid_response',
-          message: '応答を読み取れませんでした。',
-        });
+        throw createInvalidResponseError(response.status);
       }
     }
 
@@ -246,11 +239,7 @@ export class ApiClient {
 
   private requireResult<T>(result: T | undefined): T {
     if (result === undefined) {
-      throw new ApiError({
-        status: 0,
-        code: 'invalid_response',
-        message: '応答を読み取れませんでした。',
-      });
+      throw createInvalidResponseError();
     }
     return result;
   }
