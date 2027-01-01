@@ -1,9 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-import type { Account } from '@/api/generated/types';
-
 export type StoredSession = {
-  account: Account;
   refreshToken: string;
 };
 
@@ -19,26 +16,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object';
 }
 
-function isAccount(value: unknown): value is Account {
-  if (!isRecord(value)) {
-    return false;
-  }
-  return (
-    typeof value.id === 'string' &&
-    typeof value.handle === 'string' &&
-    typeof value.display_name === 'string' &&
-    typeof value.email === 'string'
-  );
-}
-
 function isStoredSession(value: unknown): value is StoredSession {
   if (!isRecord(value)) {
     return false;
   }
   return (
-    isAccount(value.account) &&
-    typeof value.refreshToken === 'string' &&
-    value.refreshToken.length > 0
+    typeof value.refreshToken === 'string' && value.refreshToken.length > 0
   );
 }
 

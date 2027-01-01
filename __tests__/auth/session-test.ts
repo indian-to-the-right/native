@@ -82,7 +82,6 @@ test('登録するとリフレッシュトークンだけを保存してログ�
     display_name: 'うみ',
   });
   expect(storage.session).toEqual({
-    account,
     refreshToken: 'refresh-1',
   });
   expect(storage.saves).toBe(1);
@@ -117,7 +116,6 @@ test('ログインに失敗したら状態を変えずエラーを返す', async
 
 test('再起動時はリフレッシュトークンでセッションを復元する', async () => {
   const storage = new MemoryAuthStorage({
-    account,
     refreshToken: 'refresh-old',
   });
   const fetchMock = jest
@@ -143,7 +141,6 @@ test('再起動時はリフレッシュトークンでセッションを復元�
     refresh_token: 'refresh-old',
   });
   expect(storage.session).toEqual({
-    account,
     refreshToken: 'refresh-new',
   });
   expect(session.getSnapshot()).toEqual({ status: 'signedIn', account });
@@ -152,7 +149,6 @@ test('再起動時はリフレッシュトークンでセッションを復元�
 
 test('起動時に更新に失敗したらセッションを消して再ログインを案内できる状態にする', async () => {
   const storage = new MemoryAuthStorage({
-    account,
     refreshToken: 'refresh-old',
   });
   const fetchMock = jest
@@ -236,7 +232,6 @@ test('同時に認証切れになったリクエストは更新を 1 回にま�
   );
   expect(refreshCalls).toHaveLength(1);
   expect(storage.session).toEqual({
-    account,
     refreshToken: 'refresh-new',
   });
   expect(session.getAccessToken()).toBe('access-new');
@@ -369,8 +364,7 @@ test('ログアウトで認証情報を消し、別アカウントへ切り替�
     password: 'example-only-password', // gitleaks:allow
   });
 
-  expect(storage.session?.account).toEqual(accountB);
-  expect(storage.session?.refreshToken).toBe('refresh-b');
+  expect(storage.session).toEqual({ refreshToken: 'refresh-b' });
   expect(session.getSnapshot()).toEqual({
     status: 'signedIn',
     account: accountB,
