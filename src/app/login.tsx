@@ -71,6 +71,7 @@ export default function LoginScreen() {
     <ScreenBody>
       <Text style={styles.heading}>ログイン</Text>
       <TextInput
+        testID="login-email"
         style={styles.input}
         placeholder="メールアドレス"
         value={email}
@@ -81,10 +82,15 @@ export default function LoginScreen() {
       />
       {errors.email ? <Text style={styles.error}>{errors.email}</Text> : null}
       <TextInput
+        testID="login-password"
         style={styles.input}
         placeholder="パスワード"
         value={password}
         onChangeText={setPassword}
+        onSubmitEditing={() => {
+          void handleSubmit();
+        }}
+        returnKeyType="done"
         secureTextEntry
         autoCapitalize="none"
         accessibilityLabel="パスワード"
@@ -94,6 +100,7 @@ export default function LoginScreen() {
       ) : null}
       {errors.form ? <Text style={styles.error}>{errors.form}</Text> : null}
       <Pressable
+        testID="login-submit"
         style={styles.button}
         onPress={handleSubmit}
         disabled={isSubmitting}
@@ -107,7 +114,7 @@ export default function LoginScreen() {
         )}
       </Pressable>
       <Link href="/register" style={styles.link}>
-        <Text style={styles.link}>新規登録はこちら</Text>
+        <Text style={styles.link}>新規登録</Text>
       </Link>
     </ScreenBody>
   );

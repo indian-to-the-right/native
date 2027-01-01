@@ -1,0 +1,22 @@
+appId: io.github.indiantotheright.michisugara
+name: 表示名を変更して再表示する
+---
+- runFlow: ../subflows/login.yaml
+- tapOn:
+    id: "account-display-name"
+- extendedWaitUntil:
+    visible:
+      id: "profile-edit-input"
+    timeout: 5000
+- tapOn:
+    id: "profile-edit-input"
+- eraseText: 50
+- inputText: "Umi Rider"
+- pressKey: Enter
+- extendedWaitUntil:
+    notVisible:
+      id: "profile-edit-dialog"
+    timeout: 10000
+- assertVisible:
+    id: "account-display-name-text"
+    text: "Umi Rider"

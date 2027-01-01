@@ -12,6 +12,8 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "test": "jest",
+    "mock:api": "node scripts/mock-api.mjs",
+    "e2e": "bash scripts/run-e2e.sh",
     "generate:api": "kubb generate --no-lockfile"
   },
   "dependencies": {

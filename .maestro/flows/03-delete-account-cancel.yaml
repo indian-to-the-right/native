@@ -1,0 +1,21 @@
+appId: io.github.indiantotheright.michisugara
+name: 退会確認をキャンセルする
+---
+- runFlow: ../subflows/login.yaml
+- tapOn:
+    id: "account-delete-link"
+- extendedWaitUntil:
+    visible:
+      id: "delete-account-heading"
+    timeout: 10000
+- assertVisible: "すべての端末からログアウトされます"
+- assertVisible: "投稿、写真、走行記録、友だち関係、友だち申請が削除されます"
+- assertVisible: "元に戻せません"
+- tapOn:
+    id: "delete-account-cancel"
+- extendedWaitUntil:
+    visible:
+      id: "account-email"
+    timeout: 10000
+- assertNotVisible:
+    id: "delete-account-heading"

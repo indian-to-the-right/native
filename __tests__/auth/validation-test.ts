@@ -57,4 +57,8 @@ test('個別のバリデーションは境界値を受け入れる', () => {
   expect(validateHandle('abc')).toBeUndefined();
   expect(validateHandle('a'.repeat(30))).toBeUndefined();
   expect(validateDisplayName('あ'.repeat(40))).toBeUndefined();
+  expect(validateDisplayName('あ'.repeat(41))).toBe(
+    '表示名は40文字以内で入力してください。',
+  );
+  expect(validateDisplayName('   ')).toBe('表示名を入力してください。');
 });

@@ -1,0 +1,46 @@
+appId: io.github.indiantotheright.michisugara
+---
+- tapOn:
+    text: "今はしない"
+    optional: true
+- tapOn:
+    text: "Not Now"
+    optional: true
+- openLink: michisugara://account
+- waitForAnimationToEnd
+- tapOn:
+    id: "account-logout"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "account-signed-out"
+    timeout: 10000
+- openLink: michisugara://login
+- extendedWaitUntil:
+    visible:
+      id: "login-email"
+    timeout: 15000
+- tapOn:
+    id: "login-email"
+- inputText: "umi@example.com"
+- tapOn:
+    id: "login-password"
+- inputText: "example-only-password" # gitleaks:allow
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn:
+    text: "今はしない"
+    optional: true
+- tapOn:
+    text: "Not Now"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "account-email"
+    timeout: 15000
+- tapOn:
+    text: "今はしない"
+    optional: true
+- tapOn:
+    text: "Not Now"
+    optional: true

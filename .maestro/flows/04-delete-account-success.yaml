@@ -1,0 +1,25 @@
+appId: io.github.indiantotheright.michisugara
+name: 退会に成功して本人情報が消える
+---
+- runFlow: ../subflows/login.yaml
+- tapOn:
+    id: "account-delete-link"
+- extendedWaitUntil:
+    visible:
+      id: "delete-account-heading"
+    timeout: 10000
+- tapOn:
+    id: "delete-account-confirm"
+- extendedWaitUntil:
+    visible:
+      id: "account-signed-out"
+    timeout: 10000
+- assertNotVisible:
+    id: "account-email"
+- assertVisible: "ログインしていません。"
+- openLink: michisugara://delete-account
+- extendedWaitUntil:
+    visible: "退会できるアカウントがありません。"
+    timeout: 10000
+- assertNotVisible:
+    id: "delete-account-confirm"

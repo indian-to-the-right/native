@@ -9,7 +9,7 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerTintColor: '#0f172a',
-          headerBackTitle: '戻る',
+          headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: '#f8fafc' },
         }}
       >
@@ -17,6 +17,7 @@ export default function RootLayout() {
         <Stack.Screen name="friends" options={{ title: '友だち' }} />
         <Stack.Screen name="login" options={{ title: 'ログイン' }} />
         <Stack.Screen name="register" options={{ title: '新規登録' }} />
+        <Stack.Screen name="delete-account" options={{ title: '退会' }} />
       </Stack>
       <StatusBar style="dark" />
     </AuthProvider>
