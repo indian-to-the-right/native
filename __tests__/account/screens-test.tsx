@@ -73,7 +73,6 @@ async function createSignedInAccountTestContext(
       return handleApiRequest(url, init);
     });
   const storage = new InMemoryAuthStorage({
-    account,
     refreshToken: 'refresh-1',
   });
   const authApi = new ApiClient({ serverUrl, fetchImpl: fetchMock });
@@ -163,7 +162,7 @@ test('本人情報を表示し、表示名を変更すると再表示される',
 
   expect(await screen.findByText('うみライダー')).toBeTruthy();
   expect(screen.queryByTestId('account-display-name-dialog')).toBeNull();
-  expect(storage.session?.account.display_name).toBe('うみライダー');
+  expect(storage.session).toEqual({ refreshToken: 'refresh-1' });
   expect(session.getSnapshot().account?.display_name).toBe('うみライダー');
 });
 

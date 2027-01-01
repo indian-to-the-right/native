@@ -113,10 +113,7 @@ test('本人情報を取得して表示名を変更する', async () => {
   expect(JSON.parse(String(patchCall?.[1].body))).toEqual({
     display_name: 'うみライダー',
   });
-  expect(storage.session).toEqual({
-    account: updatedAccount,
-    refreshToken: 'refresh-1',
-  });
+  expect(storage.session).toEqual({ refreshToken: 'refresh-1' });
   expect(session.getSnapshot()).toEqual({
     status: 'signedIn',
     account: updatedAccount,
@@ -174,10 +171,7 @@ test('退会に失敗したら認証情報とログイン状態を残す', async
     ApiError,
   );
 
-  expect(storage.session).toEqual({
-    account,
-    refreshToken: 'refresh-1',
-  });
+  expect(storage.session).toEqual({ refreshToken: 'refresh-1' });
   expect(session.getSnapshot()).toEqual({
     status: 'signedIn',
     account,
