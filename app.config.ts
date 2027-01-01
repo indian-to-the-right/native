@@ -49,7 +49,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       ? { config: { googleMaps: { apiKey: googleMapsAndroidApiKey } } }
       : {}),
   },
-  plugins: ['expo-router', 'expo-status-bar'],
+  plugins: ['expo-router', 'expo-status-bar', 'expo-secure-store'],
   experiments: {
     typedRoutes: true,
   },
