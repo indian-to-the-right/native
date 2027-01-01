@@ -8,12 +8,15 @@ import {
   View,
 } from 'react-native';
 
-import { type AccountService, accountService } from '@/account';
+import {
+  type AccountService,
+  accountService as defaultAccountService,
+} from '@/account';
 import { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { ScreenBody } from '@/components/ScreenBody';
 
-function deleteErrorMessage(error: unknown): string {
+function formatDeleteAccountError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.retryAfterSeconds) {
       return `${error.retryAfterSeconds}秒後に再度お試しください。`;
@@ -24,39 +27,39 @@ function deleteErrorMessage(error: unknown): string {
 }
 
 type DeleteAccountScreenProps = {
-  service?: AccountService;
+  accountService?: AccountService;
 };
 
 export default function DeleteAccountScreen({
-  service = accountService,
+  accountService = defaultAccountService,
 }: DeleteAccountScreenProps = {}) {
   const { status } = useAuth();
   const router = useRouter();
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isCompleted, setIsCompleted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const isDeletingRef = useRef(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [isDeleteCompleted, setIsDeleteCompleted] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteInFlightRef = useRef(false);
 
-  async function handleDelete() {
-    if (isDeletingRef.current) {
+  async function handleDeleteAccount() {
+    if (deleteInFlightRef.current) {
       return;
     }
-    isDeletingRef.current = true;
-    setError(null);
-    setIsDeleting(true);
+    deleteInFlightRef.current = true;
+    setDeleteError(null);
+    setIsDeletingAccount(true);
     try {
-      await service.deleteMyAccount();
-      setIsCompleted(true);
+      await accountService.deleteMyAccount();
+      setIsDeleteCompleted(true);
       router.dismissTo('/account');
-    } catch (caught) {
-      setError(deleteErrorMessage(caught));
+    } catch (caughtError) {
+      setDeleteError(formatDeleteAccountError(caughtError));
     } finally {
-      isDeletingRef.current = false;
-      setIsDeleting(false);
+      deleteInFlightRef.current = false;
+      setIsDeletingAccount(false);
     }
   }
 
-  function handleCancel() {
+  function handleCancelDelete() {
     if (router.canGoBack()) {
       router.back();
       return;
@@ -67,7 +70,7 @@ export default function DeleteAccountScreen({
   return (
     <ScreenBody>
       {status === 'loading' ? <ActivityIndicator /> : null}
-      {status === 'signedOut' && !isDeleting && !isCompleted ? (
+      {status === 'signedOut' && !isDeletingAccount && !isDeleteCompleted ? (
         <View style={styles.section}>
           <Text style={styles.description}>
             退会できるアカウントがありません。
@@ -79,7 +82,7 @@ export default function DeleteAccountScreen({
           </Link>
         </View>
       ) : null}
-      {status === 'signedOut' && (isDeleting || isCompleted) ? (
+      {status === 'signedOut' && (isDeletingAccount || isDeleteCompleted) ? (
         <ActivityIndicator />
       ) : null}
       {status === 'signedIn' ? (
@@ -96,20 +99,20 @@ export default function DeleteAccountScreen({
             </Text>
             <Text style={styles.noticeItem}>元に戻せません</Text>
           </View>
-          {error ? (
+          {deleteError ? (
             <Text testID="delete-account-error" style={styles.error}>
-              {error}
+              {deleteError}
             </Text>
           ) : null}
           <Pressable
             testID="delete-account-confirm"
             style={styles.deleteButton}
-            onPress={handleDelete}
-            disabled={isDeleting}
+            onPress={handleDeleteAccount}
+            disabled={isDeletingAccount}
             accessibilityRole="button"
             accessibilityLabel="退会を確定する"
           >
-            {isDeleting ? (
+            {isDeletingAccount ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
               <Text style={styles.deleteLabel}>退会する</Text>
@@ -118,8 +121,8 @@ export default function DeleteAccountScreen({
           <Pressable
             testID="delete-account-cancel"
             style={styles.cancelButton}
-            onPress={handleCancel}
-            disabled={isDeleting}
+            onPress={handleCancelDelete}
+            disabled={isDeletingAccount}
             accessibilityRole="button"
             accessibilityLabel="退会をキャンセルする"
           >

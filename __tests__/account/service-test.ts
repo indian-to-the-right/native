@@ -14,7 +14,7 @@ const account: Account = {
   email: 'umi@example.com',
 };
 
-class MemoryAuthStorage implements AuthStorage {
+class InMemoryAuthStorage implements AuthStorage {
   session: StoredSession | null;
 
   constructor(initial: StoredSession | null = null) {
@@ -34,14 +34,14 @@ class MemoryAuthStorage implements AuthStorage {
   }
 }
 
-function jsonResponse(status: number, body: unknown): Response {
+function createJsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
 }
 
-function sessionBody(overrides: Partial<Session> = {}): Session {
+function createSessionResponseBody(overrides: Partial<Session> = {}): Session {
   return {
     account,
     access_token: 'access-1',
@@ -52,10 +52,10 @@ function sessionBody(overrides: Partial<Session> = {}): Session {
   };
 }
 
-async function createSignedInService(
+async function createSignedInAccountService(
   fetchMock: jest.Mock<Promise<Response>, [string, FetchInit]>,
 ) {
-  const storage = new MemoryAuthStorage();
+  const storage = new InMemoryAuthStorage();
   const authApi = new ApiClient({ serverUrl, fetchImpl: fetchMock });
   const session = new AuthSession(storage, authApi);
   await session.login({
@@ -70,29 +70,30 @@ async function createSignedInService(
   const authorizedClient = new AuthorizedApiClient(mainClient, () =>
     session.refreshAccessToken(),
   );
-  const service = new AccountService(authorizedClient, session);
-  return { storage, session, service };
+  const accountService = new AccountService(authorizedClient, session);
+  return { storage, session, accountService };
 }
 
 test('本人情報を取得して表示名を変更する', async () => {
-  const updated = { ...account, display_name: 'うみライダー' };
+  const updatedAccount = { ...account, display_name: 'うみライダー' };
   const fetchMock = jest
     .fn<Promise<Response>, [string, FetchInit]>()
     .mockImplementation(async (url, init) => {
       if (url.endsWith('/v1/auth/login')) {
-        return jsonResponse(200, sessionBody());
+        return createJsonResponse(200, createSessionResponseBody());
       }
       if (url.endsWith('/v1/me') && init.method === 'GET') {
-        return jsonResponse(200, account);
+        return createJsonResponse(200, account);
       }
       if (url.endsWith('/v1/me') && init.method === 'PATCH') {
-        return jsonResponse(200, updated);
+        return createJsonResponse(200, updatedAccount);
       }
       throw new Error(`unexpected request: ${init.method} ${url}`);
     });
-  const { storage, session, service } = await createSignedInService(fetchMock);
+  const { storage, session, accountService } =
+    await createSignedInAccountService(fetchMock);
 
-  const loaded = await service.getMyAccount();
+  const loaded = await accountService.getMyAccount();
 
   expect(loaded).toEqual(account);
   const getCall = fetchMock.mock.calls.find(
@@ -100,11 +101,11 @@ test('本人情報を取得して表示名を変更する', async () => {
   );
   expect(getCall?.[1].headers.Authorization).toBe('Bearer access-1');
 
-  const changed = await service.updateMyAccount({
+  const changed = await accountService.updateMyAccount({
     display_name: 'うみライダー',
   });
 
-  expect(changed).toEqual(updated);
+  expect(changed).toEqual(updatedAccount);
   const patchCall = fetchMock.mock.calls.find(
     (call) => call[0].endsWith('/v1/me') && call[1].method === 'PATCH',
   );
@@ -113,12 +114,12 @@ test('本人情報を取得して表示名を変更する', async () => {
     display_name: 'うみライダー',
   });
   expect(storage.session).toEqual({
-    account: updated,
+    account: updatedAccount,
     refreshToken: 'refresh-1',
   });
   expect(session.getSnapshot()).toEqual({
     status: 'signedIn',
-    account: updated,
+    account: updatedAccount,
   });
 });
 
@@ -127,16 +128,17 @@ test('退会に成功したら端末の認証情報を消して未ログイン�
     .fn<Promise<Response>, [string, FetchInit]>()
     .mockImplementation(async (url, init) => {
       if (url.endsWith('/v1/auth/login')) {
-        return jsonResponse(200, sessionBody());
+        return createJsonResponse(200, createSessionResponseBody());
       }
       if (url.endsWith('/v1/me') && init.method === 'DELETE') {
         return new Response(null, { status: 204 });
       }
       throw new Error(`unexpected request: ${init.method} ${url}`);
     });
-  const { storage, session, service } = await createSignedInService(fetchMock);
+  const { storage, session, accountService } =
+    await createSignedInAccountService(fetchMock);
 
-  await service.deleteMyAccount();
+  await accountService.deleteMyAccount();
 
   const deleteCall = fetchMock.mock.calls.find(
     (call) => call[0].endsWith('/v1/me') && call[1].method === 'DELETE',
@@ -155,19 +157,22 @@ test('退会に失敗したら認証情報とログイン状態を残す', async
     .fn<Promise<Response>, [string, FetchInit]>()
     .mockImplementation(async (url, init) => {
       if (url.endsWith('/v1/auth/login')) {
-        return jsonResponse(200, sessionBody());
+        return createJsonResponse(200, createSessionResponseBody());
       }
       if (url.endsWith('/v1/me') && init.method === 'DELETE') {
-        return jsonResponse(500, {
+        return createJsonResponse(500, {
           code: 'internal_error',
           message: 'サーバーでエラーが発生しました。',
         });
       }
       throw new Error(`unexpected request: ${init.method} ${url}`);
     });
-  const { storage, session, service } = await createSignedInService(fetchMock);
+  const { storage, session, accountService } =
+    await createSignedInAccountService(fetchMock);
 
-  await expect(service.deleteMyAccount()).rejects.toBeInstanceOf(ApiError);
+  await expect(accountService.deleteMyAccount()).rejects.toBeInstanceOf(
+    ApiError,
+  );
 
   expect(storage.session).toEqual({
     account,

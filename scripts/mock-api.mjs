@@ -1,25 +1,25 @@
 import http from 'node:http';
 
-const port = Number(process.env.MOCK_API_PORT ?? 8000);
-const host = process.env.MOCK_API_HOST ?? '127.0.0.1';
+const mockApiPort = Number(process.env.MOCK_API_PORT ?? 8000);
+const mockApiHost = process.env.MOCK_API_HOST ?? '127.0.0.1';
 
-const baseAccount = {
+const defaultAccountFixture = {
   id: '8eec3cb7-e67d-440d-a911-000000000001',
   handle: 'umi_rider',
   display_name: 'うみ',
   email: 'umi@example.com',
 };
 
-let displayName = baseAccount.display_name;
-let deleted = false;
+let currentDisplayName = defaultAccountFixture.display_name;
+let accountDeleted = false;
 
-function currentAccount() {
-  return { ...baseAccount, display_name: displayName };
+function getCurrentAccount() {
+  return { ...defaultAccountFixture, display_name: currentDisplayName };
 }
 
-function session() {
+function createSessionResponse() {
   return {
-    account: currentAccount(),
+    account: getCurrentAccount(),
     access_token: 'access-demo',
     token_type: 'Bearer',
     expires_in: 3600,
@@ -27,12 +27,12 @@ function session() {
   };
 }
 
-function resetAccount() {
-  displayName = baseAccount.display_name;
-  deleted = false;
+function resetMockAccount() {
+  currentDisplayName = defaultAccountFixture.display_name;
+  accountDeleted = false;
 }
 
-function send(res, status, body) {
+function sendResponse(res, status, body) {
   res.statusCode = status;
   if (body === undefined) {
     res.end();
@@ -42,14 +42,14 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function sendUnauthorized(res) {
-  return send(res, 401, {
+function sendUnauthorizedResponse(res) {
+  return sendResponse(res, 401, {
     code: 'unauthorized',
     message: '認証情報を確認してください。',
   });
 }
 
-function readBody(req) {
+function readRequestBody(req) {
   return new Promise((resolve) => {
     const chunks = [];
     req.on('data', (chunk) => chunks.push(chunk));
@@ -57,56 +57,62 @@ function readBody(req) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
-  const raw = await readBody(req);
+function parseJsonObject(rawBody) {
+  try {
+    const parsedBody = JSON.parse(rawBody);
+    return parsedBody !== null &&
+      typeof parsedBody === 'object' &&
+      !Array.isArray(parsedBody)
+      ? parsedBody
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+const mockApiServer = http.createServer(async (req, res) => {
+  const rawBody = await readRequestBody(req);
   const method = req.method ?? 'GET';
   const url = req.url ?? '/';
   console.log(method, url);
 
   if (url === '/health' && method === 'GET') {
-    return send(res, 200, { ok: true });
+    return sendResponse(res, 200, { ok: true });
   }
   if (url === '/v1/auth/login' && method === 'POST') {
-    resetAccount();
-    return send(res, 200, session());
+    resetMockAccount();
+    return sendResponse(res, 200, createSessionResponse());
   }
   if (url === '/v1/auth/register' && method === 'POST') {
-    resetAccount();
-    return send(res, 201, session());
+    resetMockAccount();
+    return sendResponse(res, 201, createSessionResponse());
   }
   if (url === '/v1/auth/refresh' && method === 'POST') {
-    if (deleted) {
-      return sendUnauthorized(res);
+    if (accountDeleted) {
+      return sendUnauthorizedResponse(res);
     }
-    return send(res, 200, session());
+    return sendResponse(res, 200, createSessionResponse());
   }
   if (url === '/v1/auth/logout' && method === 'POST') {
-    return send(res, 204);
+    return sendResponse(res, 204);
   }
   if (url === '/v1/me' && method === 'GET') {
-    if (deleted) {
-      return sendUnauthorized(res);
+    if (accountDeleted) {
+      return sendUnauthorizedResponse(res);
     }
-    return send(res, 200, currentAccount());
+    return sendResponse(res, 200, getCurrentAccount());
   }
   if (url === '/v1/me' && method === 'PATCH') {
-    if (deleted) {
-      return sendUnauthorized(res);
+    if (accountDeleted) {
+      return sendUnauthorizedResponse(res);
     }
-    let parsed;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      parsed = null;
-    }
-    const body =
-      parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? parsed
-        : {};
-    const value =
-      typeof body.display_name === 'string' ? body.display_name.trim() : '';
-    if (!value) {
-      return send(res, 422, {
+    const requestBody = parseJsonObject(rawBody);
+    const displayNameValue =
+      typeof requestBody.display_name === 'string'
+        ? requestBody.display_name.trim()
+        : '';
+    if (!displayNameValue) {
+      return sendResponse(res, 422, {
         code: 'validation_error',
         message: '入力内容を確認してください。',
         issues: [
@@ -114,8 +120,8 @@ const server = http.createServer(async (req, res) => {
         ],
       });
     }
-    if (value.length > 40) {
-      return send(res, 422, {
+    if (displayNameValue.length > 40) {
+      return sendResponse(res, 422, {
         code: 'validation_error',
         message: '入力内容を確認してください。',
         issues: [
@@ -126,19 +132,19 @@ const server = http.createServer(async (req, res) => {
         ],
       });
     }
-    displayName = value;
-    return send(res, 200, currentAccount());
+    currentDisplayName = displayNameValue;
+    return sendResponse(res, 200, getCurrentAccount());
   }
   if (url === '/v1/me' && method === 'DELETE') {
-    if (deleted) {
-      return sendUnauthorized(res);
+    if (accountDeleted) {
+      return sendUnauthorizedResponse(res);
     }
-    deleted = true;
-    return send(res, 204);
+    accountDeleted = true;
+    return sendResponse(res, 204);
   }
-  return send(res, 404, { code: 'not_found', message: 'not found' });
+  return sendResponse(res, 404, { code: 'not_found', message: 'not found' });
 });
 
-server.listen(port, host, () => {
-  console.log(`mock API listening on http://${host}:${port}`);
+mockApiServer.listen(mockApiPort, mockApiHost, () => {
+  console.log(`mock API listening on http://${mockApiHost}:${mockApiPort}`);
 });

@@ -20,7 +20,7 @@ const account: Account = {
   email: 'umi@example.com',
 };
 
-function jsonResponse(status: number, body: unknown): Response {
+function createJsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -28,15 +28,15 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 function AccountRoute({
-  service,
+  accountService,
   session,
 }: {
-  service: AccountService;
+  accountService: AccountService;
   session: AuthSession;
 }) {
   return (
     <AuthProvider session={session}>
-      <AccountScreen service={service} />
+      <AccountScreen accountService={accountService} />
     </AuthProvider>
   );
 }
@@ -53,10 +53,10 @@ test('アカウント画面から友だち管理へ遷移できる', async () =>
           expires_in: 3600,
           refresh_token: 'refresh-1',
         };
-        return jsonResponse(200, session);
+        return createJsonResponse(200, session);
       }
       if (url.endsWith('/v1/me')) {
-        return jsonResponse(200, account);
+        return createJsonResponse(200, account);
       }
       return new Response(null, { status: 204 });
     });
@@ -76,11 +76,13 @@ test('アカウント画面から友だち管理へ遷移できる', async () =>
   const authorizedClient = new AuthorizedApiClient(mainClient, () =>
     session.refreshAccessToken(),
   );
-  const service = new AccountService(authorizedClient, session);
+  const accountService = new AccountService(authorizedClient, session);
 
   await renderRouter(
     {
-      account: () => <AccountRoute service={service} session={session} />,
+      account: () => (
+        <AccountRoute accountService={accountService} session={session} />
+      ),
       friends: FriendsScreen,
     },
     { initialUrl: '/account' },

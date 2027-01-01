@@ -9,45 +9,45 @@ export type AccountSession = Pick<
   'updateAccount' | 'clearLocalSession'
 >;
 
-function requireAccount(account: Account | undefined): Account {
-  if (account === undefined) {
+function requireAccountResponse(result: Account | undefined): Account {
+  if (result === undefined) {
     throw createInvalidResponseError();
   }
-  return account;
+  return result;
 }
 
 export class AccountService {
   constructor(
-    private readonly client: AccountApi,
-    private readonly session: AccountSession,
+    private readonly apiClient: AccountApi,
+    private readonly authSession: AccountSession,
   ) {}
 
   async getMyAccount(): Promise<Account> {
-    const result = await this.client.request<Account>({
+    const result = await this.apiClient.request<Account>({
       method: 'GET',
       path: '/me',
     });
-    const account = requireAccount(result);
-    await this.session.updateAccount(account);
+    const account = requireAccountResponse(result);
+    await this.authSession.updateAccount(account);
     return account;
   }
 
   async updateMyAccount(input: EditAccountInput): Promise<Account> {
-    const result = await this.client.request<Account>({
+    const result = await this.apiClient.request<Account>({
       method: 'PATCH',
       path: '/me',
       body: input,
     });
-    const account = requireAccount(result);
-    await this.session.updateAccount(account);
+    const account = requireAccountResponse(result);
+    await this.authSession.updateAccount(account);
     return account;
   }
 
   async deleteMyAccount(): Promise<void> {
-    await this.client.request({
+    await this.apiClient.request({
       method: 'DELETE',
       path: '/me',
     });
-    await this.session.clearLocalSession();
+    await this.authSession.clearLocalSession();
   }
 }

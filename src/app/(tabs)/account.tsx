@@ -12,149 +12,158 @@ import {
   View,
 } from 'react-native';
 
-import { type AccountService, accountService } from '@/account';
+import {
+  type AccountService,
+  accountService as defaultAccountService,
+} from '@/account';
 import { ApiError } from '@/api/errors';
 import type { Account } from '@/api/generated/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { validateDisplayName } from '@/auth/validation';
 import { ScreenBody } from '@/components/ScreenBody';
 
-type ProfileErrors = {
+type DisplayNameErrors = {
   display_name?: string;
   form?: string;
 };
 
-function errorMessage(error: unknown, fallback: string): string {
+function formatAccountError(error: unknown, fallbackMessage: string): string {
   if (error instanceof ApiError) {
     if (error.retryAfterSeconds) {
       return `${error.retryAfterSeconds}秒後に再度お試しください。`;
     }
     return error.message;
   }
-  return fallback;
+  return fallbackMessage;
 }
 
 type AccountScreenProps = {
-  service?: AccountService;
+  accountService?: AccountService;
 };
 
 export default function AccountScreen({
-  service = accountService,
+  accountService = defaultAccountService,
 }: AccountScreenProps = {}) {
   const { status, logout } = useAuth();
-  const [profile, setProfile] = useState<Account | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
   const [displayName, setDisplayName] = useState('');
-  const [errors, setErrors] = useState<ProfileErrors>({});
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
+  const [displayNameErrors, setDisplayNameErrors] = useState<DisplayNameErrors>(
+    {},
+  );
+  const [accountLoadError, setAccountLoadError] = useState<string | null>(null);
+  const [isLoadingAccount, setIsLoadingAccount] = useState(false);
   const [isEditingDisplayName, setIsEditingDisplayName] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSavingDisplayName, setIsSavingDisplayName] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState<string | undefined>(undefined);
-  const requestId = useRef(0);
-  const savingRef = useRef(false);
-  const loggingOutRef = useRef(false);
-  const statusRef = useRef(status);
-  statusRef.current = status;
+  const accountRequestId = useRef(0);
+  const displayNameSavingRef = useRef(false);
+  const logoutInFlightRef = useRef(false);
+  const authStatusRef = useRef(status);
+  authStatusRef.current = status;
 
-  const loadProfile = useCallback(async () => {
-    const request = requestId.current + 1;
-    requestId.current = request;
-    setIsLoadingProfile(true);
-    setLoadError(null);
-    setErrors({});
+  const loadAccount = useCallback(async () => {
+    const request = accountRequestId.current + 1;
+    accountRequestId.current = request;
+    setIsLoadingAccount(true);
+    setAccountLoadError(null);
+    setDisplayNameErrors({});
     try {
-      const loaded = await service.getMyAccount();
-      if (requestId.current !== request) {
+      const loadedAccount = await accountService.getMyAccount();
+      if (accountRequestId.current !== request) {
         return;
       }
-      setProfile(loaded);
-      setDisplayName(loaded.display_name);
+      setAccount(loadedAccount);
+      setDisplayName(loadedAccount.display_name);
     } catch (error) {
-      if (requestId.current !== request) {
+      if (accountRequestId.current !== request) {
         return;
       }
-      setProfile(null);
+      setAccount(null);
       setDisplayName('');
-      setLoadError(errorMessage(error, '本人情報の読み込みに失敗しました。'));
+      setAccountLoadError(
+        formatAccountError(error, '本人情報の読み込みに失敗しました。'),
+      );
     } finally {
-      if (requestId.current === request) {
-        setIsLoadingProfile(false);
+      if (accountRequestId.current === request) {
+        setIsLoadingAccount(false);
       }
     }
-  }, [service]);
+  }, [accountService]);
 
   useEffect(() => {
     if (status !== 'signedIn') {
-      requestId.current += 1;
-      setProfile(null);
+      accountRequestId.current += 1;
+      setAccount(null);
       setDisplayName('');
-      setErrors({});
-      setLoadError(null);
-      setIsLoadingProfile(false);
+      setDisplayNameErrors({});
+      setAccountLoadError(null);
+      setIsLoadingAccount(false);
       setIsEditingDisplayName(false);
-      setIsSaving(false);
+      setIsSavingDisplayName(false);
       setIsLoggingOut(false);
-      savingRef.current = false;
-      loggingOutRef.current = false;
+      displayNameSavingRef.current = false;
+      logoutInFlightRef.current = false;
       return;
     }
-    void loadProfile();
+    void loadAccount();
     return () => {
-      requestId.current += 1;
+      accountRequestId.current += 1;
     };
-  }, [loadProfile, status]);
+  }, [loadAccount, status]);
 
   function openDisplayNameDialog() {
-    if (!profile) {
+    if (!account) {
       return;
     }
-    setDisplayName(profile.display_name);
-    setErrors({});
+    setDisplayName(account.display_name);
+    setDisplayNameErrors({});
     setIsEditingDisplayName(true);
   }
 
   function closeDisplayNameDialog() {
-    if (savingRef.current) {
+    if (displayNameSavingRef.current) {
       return;
     }
-    if (profile) {
-      setDisplayName(profile.display_name);
+    if (account) {
+      setDisplayName(account.display_name);
     }
-    setErrors({});
+    setDisplayNameErrors({});
     setIsEditingDisplayName(false);
   }
 
   async function handleSaveDisplayName() {
-    if (savingRef.current) {
+    if (displayNameSavingRef.current) {
       return;
     }
     const validationError = validateDisplayName(displayName);
     if (validationError) {
-      setErrors({ display_name: validationError });
+      setDisplayNameErrors({ display_name: validationError });
       return;
     }
-    setErrors({});
-    savingRef.current = true;
-    setIsSaving(true);
-    const request = requestId.current + 1;
-    requestId.current = request;
+    setDisplayNameErrors({});
+    displayNameSavingRef.current = true;
+    setIsSavingDisplayName(true);
+    const request = accountRequestId.current + 1;
+    accountRequestId.current = request;
     try {
-      const updated = await service.updateMyAccount({
+      const updatedAccount = await accountService.updateMyAccount({
         display_name: displayName.trim(),
       });
-      if (requestId.current !== request || statusRef.current !== 'signedIn') {
+      if (
+        accountRequestId.current !== request ||
+        authStatusRef.current !== 'signedIn'
+      ) {
         return;
       }
-      setProfile(updated);
-      setDisplayName(updated.display_name);
+      setAccount(updatedAccount);
+      setDisplayName(updatedAccount.display_name);
       setIsEditingDisplayName(false);
     } catch (error) {
-      if (requestId.current !== request) {
+      if (accountRequestId.current !== request) {
         return;
       }
       if (error instanceof ApiError) {
-        const nextErrors: ProfileErrors = {};
+        const nextErrors: DisplayNameErrors = {};
         for (const issue of error.issues ?? []) {
           if (issue.field === 'display_name') {
             nextErrors.display_name = issue.message;
@@ -163,41 +172,38 @@ export default function AccountScreen({
           }
         }
         if (!nextErrors.display_name && !nextErrors.form) {
-          nextErrors.form = errorMessage(error, '表示名の保存に失敗しました。');
+          nextErrors.form = formatAccountError(
+            error,
+            '表示名の保存に失敗しました。',
+          );
         }
-        setErrors(nextErrors);
+        setDisplayNameErrors(nextErrors);
       } else {
-        setErrors({ form: '表示名の保存に失敗しました。' });
+        setDisplayNameErrors({ form: '表示名の保存に失敗しました。' });
       }
     } finally {
-      savingRef.current = false;
-      setIsSaving(false);
+      displayNameSavingRef.current = false;
+      setIsSavingDisplayName(false);
     }
   }
 
   async function handleLogout() {
-    if (loggingOutRef.current) {
+    if (logoutInFlightRef.current) {
       return;
     }
-    setLogoutError(undefined);
-    loggingOutRef.current = true;
+    logoutInFlightRef.current = true;
     setIsLoggingOut(true);
-    const result = await logout();
-    loggingOutRef.current = false;
-    setIsLoggingOut(false);
-    if (result.isErr()) {
-      setLogoutError(
-        result.error.reason === 'logoutIncomplete'
-          ? 'ログアウトを完了できませんでした。通信環境を確認して再度お試しください。'
-          : '端末のログイン情報の削除に失敗しました。',
-      );
+    try {
+      await logout();
+    } finally {
+      logoutInFlightRef.current = false;
+      setIsLoggingOut(false);
     }
   }
 
   return (
     <ScreenBody>
       {status === 'loading' ? <ActivityIndicator /> : null}
-      {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
       {status === 'signedOut' ? (
         <View style={styles.section}>
           <Text testID="account-signed-out" style={styles.description}>
@@ -216,15 +222,17 @@ export default function AccountScreen({
         </View>
       ) : null}
       {status === 'signedIn' ? (
-        <View style={styles.section}>
-          {isLoadingProfile && !profile ? <ActivityIndicator /> : null}
-          {loadError ? (
+        <View testID="account-signed-in" style={styles.section}>
+          {isLoadingAccount && !account ? <ActivityIndicator /> : null}
+          {accountLoadError ? (
             <>
-              <Text style={styles.error}>{loadError}</Text>
+              <Text testID="account-load-error" style={styles.error}>
+                {accountLoadError}
+              </Text>
               <Pressable
                 testID="account-reload"
                 style={styles.link}
-                onPress={() => void loadProfile()}
+                onPress={() => void loadAccount()}
                 accessibilityRole="button"
                 accessibilityLabel="本人情報を再読み込みする"
               >
@@ -232,9 +240,9 @@ export default function AccountScreen({
               </Pressable>
             </>
           ) : null}
-          {profile ? (
+          {account ? (
             <>
-              <View style={styles.profileCard}>
+              <View style={styles.accountCard}>
                 <Pressable
                   testID="account-display-name"
                   onPress={openDisplayNameDialog}
@@ -243,15 +251,15 @@ export default function AccountScreen({
                   style={styles.nameRow}
                 >
                   <Text testID="account-display-name-text" style={styles.name}>
-                    {profile.display_name}
+                    {account.display_name}
                   </Text>
                   <Text style={styles.editIcon}>✎</Text>
                 </Pressable>
                 <Text testID="account-handle" style={styles.description}>
-                  @{profile.handle}
+                  @{account.handle}
                 </Text>
                 <Text testID="account-email" style={styles.description}>
-                  {profile.email}
+                  {account.email}
                 </Text>
               </View>
               <View style={styles.menu}>
@@ -303,10 +311,10 @@ export default function AccountScreen({
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View testID="profile-edit-dialog" style={styles.modalCard}>
+          <View testID="account-display-name-dialog" style={styles.modalCard}>
             <Text style={styles.modalTitle}>表示名を変更</Text>
             <TextInput
-              testID="profile-edit-input"
+              testID="account-display-name-input"
               style={styles.input}
               value={displayName}
               onChangeText={setDisplayName}
@@ -315,32 +323,32 @@ export default function AccountScreen({
               autoCapitalize="none"
               accessibilityLabel="表示名"
             />
-            {errors.display_name ? (
-              <Text style={styles.error}>{errors.display_name}</Text>
+            {displayNameErrors.display_name ? (
+              <Text style={styles.error}>{displayNameErrors.display_name}</Text>
             ) : null}
-            {errors.form ? (
-              <Text style={styles.error}>{errors.form}</Text>
+            {displayNameErrors.form ? (
+              <Text style={styles.error}>{displayNameErrors.form}</Text>
             ) : null}
             <View style={styles.modalActions}>
               <Pressable
-                testID="profile-edit-cancel"
+                testID="account-display-name-cancel"
                 style={styles.cancelButton}
                 onPress={closeDisplayNameDialog}
-                disabled={isSaving}
+                disabled={isSavingDisplayName}
                 accessibilityRole="button"
                 accessibilityLabel="表示名の変更をキャンセルする"
               >
                 <Text style={styles.cancelLabel}>キャンセル</Text>
               </Pressable>
               <Pressable
-                testID="profile-edit-save"
+                testID="account-display-name-save"
                 style={styles.saveButton}
                 onPress={handleSaveDisplayName}
-                disabled={isSaving}
+                disabled={isSavingDisplayName}
                 accessibilityRole="button"
                 accessibilityLabel="表示名を保存する"
               >
-                {isSaving ? (
+                {isSavingDisplayName ? (
                   <ActivityIndicator color="#ffffff" />
                 ) : (
                   <Text style={styles.saveLabel}>保存</Text>
@@ -358,7 +366,7 @@ const styles = StyleSheet.create({
   section: {
     gap: 16,
   },
-  profileCard: {
+  accountCard: {
     gap: 4,
     padding: 16,
     borderRadius: 12,

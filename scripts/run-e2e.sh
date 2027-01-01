@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-java_major() {
+get_java_major_version() {
   "$1" -version 2>&1 | awk -F'"' '/version/ { gsub(/[^0-9.].*/, "", $2); split($2, parts, "."); print parts[1]; exit }'
 }
 
-has_java17() {
-  local major
-  major="$(java_major "$1")"
-  [ -n "${major}" ] && [ "${major}" -eq "${major}" ] 2>/dev/null && [ "${major}" -ge 17 ]
+is_java_17_or_newer() {
+  local java_major_version
+  java_major_version="$(get_java_major_version "$1")"
+  [ -n "${java_major_version}" ] && [ "${java_major_version}" -eq "${java_major_version}" ] 2>/dev/null && [ "${java_major_version}" -ge 17 ]
 }
 
-if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/java" ] && has_java17 "${JAVA_HOME}/bin/java"; then
+if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/java" ] && is_java_17_or_newer "${JAVA_HOME}/bin/java"; then
   :
 else
-  for candidate in \
+  for java_home_candidate in \
     /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
     /usr/lib/jvm/java-17-openjdk-amd64 \
     /usr/lib/jvm/java-17-openjdk; do
-    if [ -x "${candidate}/bin/java" ]; then
-      export JAVA_HOME="${candidate}"
+    if [ -x "${java_home_candidate}/bin/java" ]; then
+      export JAVA_HOME="${java_home_candidate}"
       break
     fi
   done
 fi
 
-if [ -z "${JAVA_HOME:-}" ] || [ ! -x "${JAVA_HOME}/bin/java" ] || ! has_java17 "${JAVA_HOME}/bin/java"; then
+if [ -z "${JAVA_HOME:-}" ] || [ ! -x "${JAVA_HOME}/bin/java" ] || ! is_java_17_or_newer "${JAVA_HOME}/bin/java"; then
   echo "Maestro requires Java 17 or newer." >&2
   exit 1
 fi
