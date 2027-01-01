@@ -17,6 +17,7 @@ import {
   type LocationService,
 } from '@/location/location-service';
 import { useCurrentLocation } from '@/location/use-current-location';
+import { colors, fontSize, radius, spacing } from '@/theme';
 
 const DEFAULT_MAP_REGION = {
   latitude: 36.2048,
@@ -95,14 +96,14 @@ export default function MapScreen({
           <Marker
             testID="current-location-marker"
             coordinate={locationState.coordinate}
-            pinColor="#2563eb"
+            pinColor={colors.mapCurrentMarker}
           />
         ) : null}
         {selectedCoordinate ? (
           <Marker
             testID="selected-location-marker"
             coordinate={selectedCoordinate}
-            pinColor="#dc2626"
+            pinColor={colors.mapSelectedMarker}
           />
         ) : null}
       </MapView>
@@ -156,17 +157,17 @@ const styles = StyleSheet.create({
     bottom: 24,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: '#ffffff',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.borderStrong,
   },
   recenterLabel: {
-    fontSize: 15,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#0f172a',
+    color: colors.text,
   },
 });

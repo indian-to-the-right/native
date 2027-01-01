@@ -20,6 +20,7 @@ import type { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { validateDisplayName } from '@/auth/validation';
 import { ScreenBody } from '@/components/ScreenBody';
+import { colors, fontSize, radius, spacing } from '@/theme';
 
 type DisplayNameErrors = {
   display_name?: string;
@@ -269,7 +270,7 @@ export default function AccountScreen({
               accessibilityLabel="ログアウトする"
             >
               <Text style={styles.rowLabel}>ログアウト</Text>
-              {isLoggingOut ? <ActivityIndicator color="#0f172a" /> : null}
+              {isLoggingOut ? <ActivityIndicator color={colors.text} /> : null}
             </Pressable>
             <Link href="/delete-account" asChild>
               <Pressable
@@ -332,7 +333,7 @@ export default function AccountScreen({
                 accessibilityLabel="表示名を保存する"
               >
                 {isSavingDisplayName ? (
-                  <ActivityIndicator color="#ffffff" />
+                  <ActivityIndicator color={colors.surface} />
                 ) : (
                   <Text style={styles.saveLabel}>保存</Text>
                 )}
@@ -347,141 +348,141 @@ export default function AccountScreen({
 
 const styles = StyleSheet.create({
   section: {
-    gap: 16,
+    gap: spacing.lg,
   },
   accountCard: {
-    gap: 4,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
+    gap: spacing.xs,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
     alignSelf: 'flex-start',
   },
   name: {
-    fontSize: 22,
+    fontSize: fontSize.lg,
     fontWeight: '700',
-    color: '#0f172a',
+    color: colors.text,
   },
   editIcon: {
-    fontSize: 16,
-    color: '#64748b',
+    fontSize: fontSize.base,
+    color: colors.textSubtle,
   },
   description: {
-    fontSize: 15,
-    color: '#475569',
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
   },
   input: {
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
     paddingHorizontal: 14,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
-    fontSize: 16,
-    color: '#0f172a',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    fontSize: fontSize.base,
+    color: colors.text,
   },
   menu: {
-    borderRadius: 12,
+    borderRadius: radius.lg,
     overflow: 'hidden',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 52,
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: colors.border,
   },
   rowLast: {
     borderBottomWidth: 0,
   },
   rowLabel: {
-    fontSize: 16,
-    color: '#0f172a',
+    fontSize: fontSize.base,
+    color: colors.text,
   },
   dangerLabel: {
-    fontSize: 16,
-    color: '#b91c1c',
+    fontSize: fontSize.base,
+    color: colors.danger,
   },
   chevron: {
     fontSize: 20,
-    color: '#94a3b8',
+    color: colors.textDisabled,
   },
   link: {
     paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
   },
   linkLabel: {
-    fontSize: 16,
+    fontSize: fontSize.base,
     fontWeight: '600',
-    color: '#0f172a',
+    color: colors.text,
   },
   error: {
-    fontSize: 13,
-    color: '#b91c1c',
+    fontSize: fontSize.xxs,
+    color: colors.danger,
   },
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',
-    padding: 24,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    padding: spacing.xl,
+    backgroundColor: colors.modalOverlay,
   },
   modalCard: {
-    gap: 12,
+    gap: spacing.md,
     padding: 20,
-    borderRadius: 14,
-    backgroundColor: '#ffffff',
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: fontSize.md,
     fontWeight: '700',
-    color: '#0f172a',
+    color: colors.text,
   },
   modalActions: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 4,
+    gap: spacing.md,
+    marginTop: spacing.xs,
   },
   cancelButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
   },
   cancelLabel: {
-    fontSize: 15,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#0f172a',
+    color: colors.text,
   },
   saveButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
-    borderRadius: 10,
-    backgroundColor: '#0f172a',
+    borderRadius: radius.md,
+    backgroundColor: colors.text,
   },
   saveLabel: {
-    fontSize: 15,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#ffffff',
+    color: colors.surface,
   },
 });
