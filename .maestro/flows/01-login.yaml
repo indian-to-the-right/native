@@ -1,0 +1,8 @@
+appId: io.github.indiantotheright.michisugara
+name: ログインして本人情報を表示する
+---
+- runFlow: ../subflows/login.yaml
+- assertVisible:
+    id: "account-display-name"
+- assertVisible: "umi@example.com"
+- assertVisible: "@umi_rider"

@@ -172,6 +172,30 @@ export class AuthSession {
     });
   }
 
+  updateAccount(account: Account): void {
+    const currentAccount = this.getAccount();
+    if (!currentAccount || currentAccount.id !== account.id) {
+      return;
+    }
+    this.actor.send({ type: 'ACCOUNT_UPDATED', account });
+  }
+
+  clearLocalSession(): ResultAsync<void, StorageClearFailedError> {
+    return ResultAsync.fromPromise(
+      this.runStorageTask(async () => {
+        try {
+          await this.storage.clear();
+        } finally {
+          this.actor.send({ type: 'SIGNED_OUT' });
+        }
+      }),
+      (cause): StorageClearFailedError => ({
+        reason: 'storageClearFailed',
+        cause,
+      }),
+    );
+  }
+
   refreshAccessToken = async (
     options?: RefreshAccessTokenOptions,
   ): Promise<

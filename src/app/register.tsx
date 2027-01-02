@@ -103,6 +103,7 @@ export default function RegisterScreen() {
     <ScreenBody>
       <Text style={styles.heading}>新規登録</Text>
       <TextInput
+        testID="register-email"
         style={styles.input}
         placeholder="メールアドレス"
         value={email}
@@ -113,6 +114,7 @@ export default function RegisterScreen() {
       />
       {errors.email ? <Text style={styles.error}>{errors.email}</Text> : null}
       <TextInput
+        testID="register-password"
         style={styles.input}
         placeholder="パスワード（12文字以上）"
         value={password}
@@ -125,6 +127,7 @@ export default function RegisterScreen() {
         <Text style={styles.error}>{errors.password}</Text>
       ) : null}
       <TextInput
+        testID="register-handle"
         style={styles.input}
         placeholder="ユーザー名（英小文字・数字・_）"
         value={handle}
@@ -134,6 +137,7 @@ export default function RegisterScreen() {
       />
       {errors.handle ? <Text style={styles.error}>{errors.handle}</Text> : null}
       <TextInput
+        testID="register-display-name"
         style={styles.input}
         placeholder="表示名"
         value={displayName}
@@ -145,6 +149,7 @@ export default function RegisterScreen() {
       ) : null}
       {errors.form ? <Text style={styles.error}>{errors.form}</Text> : null}
       <Pressable
+        testID="register-submit"
         style={styles.button}
         onPress={handleSubmit}
         disabled={isSubmitting}
@@ -158,9 +163,7 @@ export default function RegisterScreen() {
         )}
       </Pressable>
       <Link href="/login" style={styles.link}>
-        <Text style={styles.link}>
-          すでにアカウントを持っている場合はログイン
-        </Text>
+        <Text style={styles.link}>ログイン</Text>
       </Link>
     </ScreenBody>
   );

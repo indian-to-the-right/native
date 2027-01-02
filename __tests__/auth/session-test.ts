@@ -904,3 +904,140 @@ test('ログアウトで認証情報を消し、別アカウントへ切り替�
     account: accountB,
   });
 });
+
+test('更新したアカウントを保存内容と表示状態へ反映する', async () => {
+  const storage = new MemoryAuthStorage();
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockResolvedValueOnce(jsonResponse(200, sessionBody()));
+  const api = new ApiClient({ serverUrl, fetchImpl: fetchMock });
+  const session = new AuthSession(storage, api);
+  await session.login({
+    email: 'umi@example.com',
+    password: 'example-only-password', // gitleaks:allow
+  });
+  const updated = { ...account, display_name: 'うみライダー' };
+
+  session.updateAccount(updated);
+
+  expect(storage.session).toEqual({
+    refreshToken: 'refresh-1',
+  });
+  expect(session.getSnapshot()).toEqual({
+    status: 'signedIn',
+    account: updated,
+  });
+  expect(session.getAccount()).toEqual(updated);
+});
+
+test('未ログイン時の updateAccount は保存も状態変更もしない', async () => {
+  const storage = new MemoryAuthStorage();
+  const fetchMock = jest.fn<Promise<Response>, [string, FetchInit]>();
+  const api = new ApiClient({ serverUrl, fetchImpl: fetchMock });
+  const session = new AuthSession(storage, api);
+
+  await session.updateAccount({ ...account, display_name: 'うみライダー' });
+
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(storage.saves).toBe(0);
+  expect(storage.session).toBeNull();
+  expect(session.getSnapshot()).toEqual({ status: 'loading', account: null });
+});
+
+test('表示名の更新とトークン更新が並行しても新しいトークンを保存する', async () => {
+  const storage = new MemoryAuthStorage();
+  const updated = { ...account, display_name: 'うみライダー' };
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockImplementation(async (url) => {
+      if (url.endsWith('/v1/auth/login')) {
+        return jsonResponse(
+          200,
+          sessionBody({
+            access_token: 'access-old',
+            refresh_token: 'refresh-old',
+          }),
+        );
+      }
+      if (url.endsWith('/v1/auth/refresh')) {
+        return jsonResponse(
+          200,
+          sessionBody({
+            account: updated,
+            access_token: 'access-new',
+            refresh_token: 'refresh-new',
+          }),
+        );
+      }
+      throw new Error(`unexpected request: ${url}`);
+    });
+  const api = new ApiClient({ serverUrl, fetchImpl: fetchMock });
+  const session = new AuthSession(storage, api);
+  await session.login({
+    email: 'umi@example.com',
+    password: 'example-only-password', // gitleaks:allow
+  });
+
+  const [refreshResult] = await Promise.all([
+    session.refreshAccessToken(),
+    Promise.resolve(session.updateAccount(updated)),
+  ]);
+
+  expect(refreshResult.isOk() && refreshResult.value).toBe('access-new');
+  expect(storage.session).toEqual({
+    refreshToken: 'refresh-new',
+  });
+  expect(session.getAccessToken()).toBe('access-new');
+  expect(session.getSnapshot().account).toEqual(updated);
+});
+
+test('端末の保存削除に失敗したら Err(StorageClearFailedError) を返し、メモリ上は未ログインにする', async () => {
+  const storage = new MemoryAuthStorage();
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockResolvedValueOnce(jsonResponse(200, sessionBody()));
+  const api = new ApiClient({ serverUrl, fetchImpl: fetchMock });
+  const session = new AuthSession(storage, api);
+  await session.login({
+    email: 'umi@example.com',
+    password: 'example-only-password', // gitleaks:allow
+  });
+  const clearError = new Error('clear failed');
+  storage.clear = async () => {
+    throw clearError;
+  };
+
+  const result = await session.clearLocalSession();
+
+  expect(result.isErr()).toBe(true);
+  if (result.isErr()) {
+    expect(result.error).toEqual({
+      reason: 'storageClearFailed',
+      cause: clearError,
+    });
+  }
+  expect(storage.session).not.toBeNull();
+  expect(session.getSnapshot()).toEqual({ status: 'signedOut', account: null });
+  expect(session.getAccessToken()).toBeNull();
+});
+
+test('端末の認証情報だけを消して未ログインに戻す', async () => {
+  const storage = new MemoryAuthStorage();
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockResolvedValueOnce(jsonResponse(200, sessionBody()));
+  const api = new ApiClient({ serverUrl, fetchImpl: fetchMock });
+  const session = new AuthSession(storage, api);
+  await session.login({
+    email: 'umi@example.com',
+    password: 'example-only-password', // gitleaks:allow
+  });
+
+  await session.clearLocalSession();
+
+  expect(fetchMock.mock.calls).toHaveLength(1);
+  expect(storage.session).toBeNull();
+  expect(storage.clears).toBe(1);
+  expect(session.getSnapshot()).toEqual({ status: 'signedOut', account: null });
+  expect(session.getAccessToken()).toBeNull();
+});
