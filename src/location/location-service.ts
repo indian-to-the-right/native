@@ -1,18 +1,23 @@
 import { PermissionStatus } from 'expo';
 import * as Location from 'expo-location';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 export type Coordinate = {
   latitude: number;
   longitude: number;
 };
 
-export type LocationPermissionState = 'granted' | 'denied' | 'undetermined';
+export type LocationPermissionStatus = 'granted' | 'denied' | 'undetermined';
+
+export type LocationPermissionState = {
+  status: LocationPermissionStatus;
+  canAskAgain: boolean;
+};
 
 export type CurrentLocationState =
   | { status: 'initializing'; coordinate: null }
   | { status: 'permissionRequired'; coordinate: null }
-  | { status: 'permissionDenied'; coordinate: null }
+  | { status: 'permissionDenied'; coordinate: null; canAskAgain: boolean }
   | { status: 'servicesDisabled'; coordinate: null }
   | { status: 'locating'; coordinate: null }
   | { status: 'available'; coordinate: Coordinate }
@@ -23,10 +28,25 @@ export type LocationService = {
   getForegroundPermission(): Promise<LocationPermissionState>;
   requestForegroundPermission(): Promise<LocationPermissionState>;
   getCurrentCoordinate(): Promise<Coordinate>;
-  openSystemSettings(): Promise<void>;
+  openAppSettings(): Promise<void>;
+  openLocationSettings(): Promise<void>;
 };
 
 const LOCATION_TIMEOUT_MS = 15000;
+const ANDROID_LOCATION_SOURCE_SETTINGS_ACTION =
+  'android.settings.LOCATION_SOURCE_SETTINGS';
+
+function toLocationPermissionState(
+  permission: Pick<Location.PermissionResponse, 'status' | 'canAskAgain'>,
+): LocationPermissionState {
+  if (permission.status === PermissionStatus.GRANTED) {
+    return { status: 'granted', canAskAgain: permission.canAskAgain };
+  }
+  if (permission.status === PermissionStatus.DENIED) {
+    return { status: 'denied', canAskAgain: permission.canAskAgain };
+  }
+  return { status: 'undetermined', canAskAgain: permission.canAskAgain };
+}
 
 export const expoLocationService: LocationService = {
   async areLocationServicesEnabled() {
@@ -34,23 +54,11 @@ export const expoLocationService: LocationService = {
   },
   async getForegroundPermission() {
     const permission = await Location.getForegroundPermissionsAsync();
-    if (permission.status === PermissionStatus.GRANTED) {
-      return 'granted';
-    }
-    if (permission.status === PermissionStatus.DENIED) {
-      return 'denied';
-    }
-    return 'undetermined';
+    return toLocationPermissionState(permission);
   },
   async requestForegroundPermission() {
     const permission = await Location.requestForegroundPermissionsAsync();
-    if (permission.status === PermissionStatus.GRANTED) {
-      return 'granted';
-    }
-    if (permission.status === PermissionStatus.DENIED) {
-      return 'denied';
-    }
-    return 'undetermined';
+    return toLocationPermissionState(permission);
   },
   async getCurrentCoordinate() {
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -75,7 +83,19 @@ export const expoLocationService: LocationService = {
       }
     }
   },
-  async openSystemSettings() {
+  async openAppSettings() {
+    await Linking.openSettings();
+  },
+  async openLocationSettings() {
+    if (Platform.OS === 'android') {
+      try {
+        await Linking.sendIntent(ANDROID_LOCATION_SOURCE_SETTINGS_ACTION);
+        return;
+      } catch {
+        // Fall back to app settings if the location settings intent cannot be opened.
+      }
+    }
+    // iOS has no public URL scheme for system Location Services settings.
     await Linking.openSettings();
   },
 };

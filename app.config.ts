@@ -66,6 +66,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           : {}),
       },
     ],
+    './plugins/with-room-proguard.cjs',
   ],
   experiments: {
     typedRoutes: true,
