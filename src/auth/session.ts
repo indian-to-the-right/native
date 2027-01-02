@@ -1,5 +1,7 @@
-import type { ApiClient } from '@/api/client';
-import { createInvalidResponseError } from '@/api/errors';
+import { err, ok, type Result, ResultAsync } from 'neverthrow';
+import { createActor, waitFor } from 'xstate';
+
+import type { ApiError } from '@/api/errors';
 import type {
   Account,
   LoginInput,
@@ -7,7 +9,31 @@ import type {
   Session,
 } from '@/api/generated/types';
 
-import type { AuthStorage, StoredSession } from './storage';
+import {
+  type AuthActor,
+  type AuthApi,
+  createAuthMachine,
+  type LogoutIncompleteError,
+  type SessionChangedError,
+  type SignedOutError,
+  type StorageClearFailedError,
+  type StorageSaveFailedError,
+  type TransientRefreshError,
+  type UnauthorizedRefreshError,
+} from './machine';
+import type { AuthStorage } from './storage';
+
+export type {
+  AuthActor,
+  AuthApi,
+  LogoutIncompleteError,
+  SessionChangedError,
+  SignedOutError,
+  StorageClearFailedError,
+  StorageSaveFailedError,
+  TransientRefreshError,
+  UnauthorizedRefreshError,
+};
 
 export type AuthStatus = 'loading' | 'signedIn' | 'signedOut';
 
@@ -16,122 +42,188 @@ export type AuthSnapshot = {
   account: Account | null;
 };
 
-export type AuthApi = Pick<ApiClient, 'request'>;
-
-type CurrentSession = {
-  account: Account | null;
-  accessToken: string;
-  refreshToken: string;
+export type RefreshAccessTokenOptions = {
+  expectedSessionId?: number;
+  failedAccessToken?: string;
 };
 
-function toCurrentSession(session: Session): CurrentSession {
-  return {
-    account: session.account,
-    accessToken: session.access_token,
-    refreshToken: session.refresh_token,
-  };
-}
-
-function toStoredSession(session: Session): StoredSession {
-  return {
-    refreshToken: session.refresh_token,
-  };
-}
-
-function requireSessionResponse(result: Session | undefined): Session {
-  if (result === undefined) {
-    throw createInvalidResponseError();
+export function selectAuthSnapshot(
+  state: ReturnType<AuthActor['getSnapshot']>,
+): AuthSnapshot {
+  if (state.matches('signedIn') && state.context.session) {
+    return { status: 'signedIn', account: state.context.session.account };
   }
-  return result;
+  if (state.matches('loading') || state.matches('restoring')) {
+    return { status: 'loading', account: null };
+  }
+  return { status: 'signedOut', account: null };
 }
 
 export class AuthSession {
-  private currentSession: CurrentSession | null = null;
-  private snapshot: AuthSnapshot = { status: 'loading', account: null };
-  private readonly listeners = new Set<() => void>();
-  private inFlightRefresh: Promise<CurrentSession | null> | null = null;
-  private hasRestored = false;
+  readonly actor: AuthActor;
   private storageTaskQueue: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly storage: AuthStorage,
     private readonly authApi: AuthApi,
-  ) {}
+  ) {
+    const machine = createAuthMachine(storage, authApi, (task) =>
+      this.runStorageTask(task),
+    );
+    this.actor = createActor(machine).start();
+  }
 
-  getSnapshot = (): AuthSnapshot => this.snapshot;
-
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
+  getSnapshot = (): AuthSnapshot =>
+    selectAuthSnapshot(this.actor.getSnapshot());
 
   getAccessToken = (): string | null =>
-    this.currentSession?.accessToken ?? null;
+    this.actor.getSnapshot().context.session?.accessToken ?? null;
 
-  getAccount = (): Account | null => this.currentSession?.account ?? null;
+  getSessionId = (): number | null =>
+    this.actor.getSnapshot().context.session?.sessionId ?? null;
+
+  getAccount = (): Account | null =>
+    this.actor.getSnapshot().context.session?.account ?? null;
 
   async restore(): Promise<void> {
-    if (this.hasRestored) {
+    const current = this.actor.getSnapshot();
+    if (current.matches('signedIn')) {
       return;
     }
-    this.hasRestored = true;
-    try {
-      const storedSession = await this.storage.load();
-      if (!storedSession) {
-        this.setCurrentSession(null);
-        return;
-      }
-      this.currentSession = {
-        account: null,
-        accessToken: '',
-        refreshToken: storedSession.refreshToken,
-      };
-      await this.refreshAccessToken();
-    } catch {
-      this.setCurrentSession(null);
+    if (!current.matches('restoring')) {
+      this.actor.send({ type: 'RESTORE' });
     }
+    await waitFor(this.actor, (state) => !state.matches('restoring'));
   }
 
-  async login(input: LoginInput): Promise<void> {
-    const loginResult = await this.authApi.request<Session>({
-      method: 'POST',
-      path: '/auth/login',
-      body: input,
-    });
-    await this.activateSession(requireSessionResponse(loginResult));
+  login(
+    input: LoginInput,
+  ): ResultAsync<void, ApiError | StorageSaveFailedError> {
+    return this.authApi
+      .request<Session>({
+        method: 'POST',
+        path: '/auth/login',
+        body: input,
+      })
+      .andThen((session) => this.activateSession(session));
   }
 
-  async register(input: RegisterInput): Promise<void> {
-    const registerResult = await this.authApi.request<Session>({
-      method: 'POST',
-      path: '/auth/register',
-      body: input,
-    });
-    await this.activateSession(requireSessionResponse(registerResult));
+  register(
+    input: RegisterInput,
+  ): ResultAsync<void, ApiError | StorageSaveFailedError> {
+    return this.authApi
+      .request<Session>({
+        method: 'POST',
+        path: '/auth/register',
+        body: input,
+      })
+      .andThen((session) => this.activateSession(session));
   }
 
-  async logout(): Promise<void> {
-    const refreshToken = this.currentSession?.refreshToken;
-    await this.runStorageTask(async () => {
-      await this.storage.clear().catch(() => undefined);
-      this.setCurrentSession(null);
-    });
-    if (refreshToken) {
-      await this.authApi
-        .request({
+  async logout(): Promise<
+    Result<void, StorageClearFailedError | LogoutIncompleteError>
+  > {
+    const sessionBeforeLogout = this.actor.getSnapshot().context.session;
+    const refreshToken = sessionBeforeLogout?.refreshToken;
+
+    const clearResult = await ResultAsync.fromPromise(
+      this.runStorageTask(async () => {
+        await this.storage.clear();
+        this.actor.send({ type: 'SIGNED_OUT' });
+      }),
+      (cause) => cause,
+    );
+
+    if (clearResult.isOk()) {
+      if (refreshToken) {
+        await this.authApi.requestNoContent({
           method: 'POST',
           path: '/auth/logout',
           body: { refresh_token: refreshToken },
-        })
-        .catch(() => undefined);
+        });
+      }
+      return ok(undefined);
     }
+
+    if (refreshToken) {
+      const revokeResult = await this.authApi.requestNoContent({
+        method: 'POST',
+        path: '/auth/logout',
+        body: { refresh_token: refreshToken },
+      });
+      if (revokeResult.isErr()) {
+        return err({
+          reason: 'logoutIncomplete',
+          storageError: clearResult.error,
+          serverError: revokeResult.error,
+        });
+      }
+    }
+
+    if (
+      sessionBeforeLogout &&
+      this.getSessionId() === sessionBeforeLogout.sessionId
+    ) {
+      this.actor.send({ type: 'SIGNED_OUT' });
+    }
+    return err({
+      reason: 'storageClearFailed',
+      cause: clearResult.error,
+    });
   }
 
-  refreshAccessToken = async (): Promise<string | null> => {
-    const refreshedSession = await this.refresh();
-    return refreshedSession?.accessToken ?? null;
+  refreshAccessToken = async (
+    options?: RefreshAccessTokenOptions,
+  ): Promise<
+    Result<
+      string,
+      | SignedOutError
+      | SessionChangedError
+      | UnauthorizedRefreshError
+      | TransientRefreshError
+    >
+  > => {
+    const initialSnapshot = this.actor.getSnapshot();
+    const session = initialSnapshot.context.session;
+    if (!session) {
+      return err({ reason: 'signedOut' });
+    }
+    if (
+      options?.expectedSessionId !== undefined &&
+      session.sessionId !== options.expectedSessionId
+    ) {
+      return err({ reason: 'sessionChanged' });
+    }
+    if (
+      options?.failedAccessToken &&
+      session.accessToken !== options.failedAccessToken
+    ) {
+      return ok(session.accessToken);
+    }
+
+    const targetSessionId = session.sessionId;
+    if (!initialSnapshot.matches({ signedIn: 'refreshing' })) {
+      this.actor.send({ type: 'REFRESH' });
+    }
+
+    const settled = await waitFor(
+      this.actor,
+      (state) => !state.matches({ signedIn: 'refreshing' }),
+    );
+    const outcome = settled.context.lastRefreshOutcome;
+
+    if (outcome?.isOk()) {
+      if (settled.context.session?.sessionId !== targetSessionId) {
+        return err({ reason: 'sessionChanged' });
+      }
+      return outcome;
+    }
+
+    if (outcome?.isErr()) {
+      return outcome;
+    }
+
+    return err({ reason: 'sessionChanged' });
   };
 
   private runStorageTask<T>(task: () => Promise<T>): Promise<T> {
@@ -143,84 +235,18 @@ export class AuthSession {
     return taskResult;
   }
 
-  private async activateSession(session: Session): Promise<void> {
-    const nextSession = toCurrentSession(session);
-    const storedSession = toStoredSession(session);
-    await this.runStorageTask(async () => {
-      await this.storage.save(storedSession);
-      this.setCurrentSession(nextSession);
-    });
-  }
-
-  private refresh(): Promise<CurrentSession | null> {
-    if (this.inFlightRefresh) {
-      return this.inFlightRefresh;
-    }
-    const refreshTokenToUse = this.currentSession?.refreshToken;
-    if (!refreshTokenToUse) {
-      return Promise.resolve(null);
-    }
-    const refreshRequest = this.performRefresh(refreshTokenToUse).finally(
-      () => {
-        if (this.inFlightRefresh === refreshRequest) {
-          this.inFlightRefresh = null;
-        }
-      },
+  private activateSession(
+    session: Session,
+  ): ResultAsync<void, StorageSaveFailedError> {
+    return ResultAsync.fromPromise(
+      this.runStorageTask(async () => {
+        await this.storage.save({ refreshToken: session.refresh_token });
+        this.actor.send({ type: 'AUTHENTICATE', session });
+      }),
+      (cause): StorageSaveFailedError => ({
+        reason: 'storageSaveFailed',
+        cause,
+      }),
     );
-    this.inFlightRefresh = refreshRequest;
-    return refreshRequest;
-  }
-
-  private async performRefresh(
-    expectedRefreshToken: string,
-  ): Promise<CurrentSession | null> {
-    try {
-      const refreshResult = await this.authApi.request<Session>({
-        method: 'POST',
-        path: '/auth/refresh',
-        body: { refresh_token: expectedRefreshToken },
-      });
-      const refreshedSession = requireSessionResponse(refreshResult);
-      if (this.currentSession?.refreshToken !== expectedRefreshToken) {
-        return null;
-      }
-      const nextSession = toCurrentSession(refreshedSession);
-      const storedSession = toStoredSession(refreshedSession);
-      const wasApplied = await this.runStorageTask(async () => {
-        if (this.currentSession?.refreshToken !== expectedRefreshToken) {
-          return false;
-        }
-        await this.storage.save(storedSession);
-        if (this.currentSession?.refreshToken !== expectedRefreshToken) {
-          return false;
-        }
-        this.setCurrentSession(nextSession);
-        return true;
-      });
-      return wasApplied ? nextSession : null;
-    } catch {
-      if (this.currentSession?.refreshToken === expectedRefreshToken) {
-        await this.runStorageTask(async () => {
-          if (this.currentSession?.refreshToken !== expectedRefreshToken) {
-            return;
-          }
-          await this.storage.clear().catch(() => undefined);
-          if (this.currentSession?.refreshToken === expectedRefreshToken) {
-            this.setCurrentSession(null);
-          }
-        });
-      }
-      return null;
-    }
-  }
-
-  private setCurrentSession(session: CurrentSession | null): void {
-    this.currentSession = session;
-    this.snapshot = session?.account
-      ? { status: 'signedIn', account: session.account }
-      : { status: 'signedOut', account: null };
-    for (const listener of this.listeners) {
-      listener();
-    }
   }
 }

@@ -8,7 +8,6 @@ import {
   TextInput,
 } from 'react-native';
 
-import { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { validateLoginInput } from '@/auth/validation';
 import { ScreenBody } from '@/components/ScreenBody';
@@ -35,31 +34,37 @@ export default function LoginScreen() {
     }
     setErrors({});
     setIsSubmitting(true);
-    try {
-      await login({ email: email.trim(), password });
+    const result = await login({ email: email.trim(), password });
+    setIsSubmitting(false);
+
+    if (result.isOk()) {
       router.dismissTo('/account');
-    } catch (error) {
-      if (error instanceof ApiError) {
-        const nextErrors: FormErrors = {};
-        for (const issue of error.issues ?? []) {
-          if (issue.field === 'email' || issue.field === 'password') {
-            nextErrors[issue.field] = issue.message;
-          } else {
-            nextErrors.form = issue.message;
-          }
-        }
-        if (!nextErrors.email && !nextErrors.password && !nextErrors.form) {
-          nextErrors.form = error.retryAfterSeconds
-            ? `${error.retryAfterSeconds}秒後に再度お試しください。`
-            : error.message;
-        }
-        setErrors(nextErrors);
-      } else {
-        setErrors({ form: 'ログインに失敗しました。' });
-      }
-    } finally {
-      setIsSubmitting(false);
+      return;
     }
+
+    const error = result.error;
+    if (error.reason === 'http') {
+      const nextErrors: FormErrors = {};
+      for (const issue of error.issues ?? []) {
+        if (issue.field === 'email' || issue.field === 'password') {
+          nextErrors[issue.field] = issue.message;
+        } else {
+          nextErrors.form = issue.message;
+        }
+      }
+      if (!nextErrors.email && !nextErrors.password && !nextErrors.form) {
+        nextErrors.form = error.retryAfterSeconds
+          ? `${error.retryAfterSeconds}秒後に再度お試しください。`
+          : error.message;
+      }
+      setErrors(nextErrors);
+      return;
+    }
+    if (error.reason === 'storageSaveFailed') {
+      setErrors({ form: 'ログインに失敗しました。' });
+      return;
+    }
+    setErrors({ form: error.message });
   }
 
   return (

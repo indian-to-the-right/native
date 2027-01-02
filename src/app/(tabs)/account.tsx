@@ -14,19 +14,26 @@ import { ScreenBody } from '@/components/ScreenBody';
 export default function AccountScreen() {
   const { status, account, logout } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | undefined>(undefined);
 
   async function handleLogout() {
+    setLogoutError(undefined);
     setIsLoggingOut(true);
-    try {
-      await logout();
-    } finally {
-      setIsLoggingOut(false);
+    const result = await logout();
+    setIsLoggingOut(false);
+    if (result.isErr()) {
+      setLogoutError(
+        result.error.reason === 'logoutIncomplete'
+          ? 'ログアウトを完了できませんでした。通信環境を確認して再度お試しください。'
+          : '端末のログイン情報の削除に失敗しました。',
+      );
     }
   }
 
   return (
     <ScreenBody>
       {status === 'loading' ? <ActivityIndicator /> : null}
+      {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
       {status === 'signedOut' ? (
         <View style={styles.section}>
           <Text style={styles.description}>ログインしていません。</Text>
@@ -116,6 +123,10 @@ const styles = StyleSheet.create({
   logoutLabel: {
     fontSize: 15,
     fontWeight: '600',
+    color: '#b91c1c',
+  },
+  error: {
+    fontSize: 13,
     color: '#b91c1c',
   },
 });

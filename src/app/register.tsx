@@ -8,7 +8,6 @@ import {
   TextInput,
 } from 'react-native';
 
-import { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { validateRegisterInput } from '@/auth/validation';
 import { ScreenBody } from '@/components/ScreenBody';
@@ -44,54 +43,60 @@ export default function RegisterScreen() {
     }
     setErrors({});
     setIsSubmitting(true);
-    try {
-      await register({
-        email: email.trim(),
-        password,
-        handle,
-        display_name: displayName.trim(),
-      });
+    const result = await register({
+      email: email.trim(),
+      password,
+      handle,
+      display_name: displayName.trim(),
+    });
+    setIsSubmitting(false);
+
+    if (result.isOk()) {
       router.dismissTo('/account');
-    } catch (error) {
-      if (error instanceof ApiError) {
-        const nextErrors: FormErrors = {};
-        for (const issue of error.issues ?? []) {
-          if (
-            issue.field === 'email' ||
-            issue.field === 'password' ||
-            issue.field === 'handle' ||
-            issue.field === 'display_name'
-          ) {
-            nextErrors[issue.field] = issue.message;
-          }
-        }
-        if (Object.keys(nextErrors).length === 0) {
-          if (error.status === 409) {
-            const message =
-              error.message ||
-              'このメールアドレスまたはユーザー名はすでに使われています。';
-            const code = error.code.toLowerCase();
-            if (code.includes('email')) {
-              nextErrors.email = message;
-            } else if (code.includes('handle')) {
-              nextErrors.handle = message;
-            } else {
-              nextErrors.email = message;
-              nextErrors.handle = message;
-            }
-          } else if (error.retryAfterSeconds) {
-            nextErrors.form = `${error.retryAfterSeconds}秒後に再度お試しください。`;
-          } else {
-            nextErrors.form = error.message;
-          }
-        }
-        setErrors(nextErrors);
-      } else {
-        setErrors({ form: '登録に失敗しました。' });
-      }
-    } finally {
-      setIsSubmitting(false);
+      return;
     }
+
+    const error = result.error;
+    if (error.reason === 'http') {
+      const nextErrors: FormErrors = {};
+      for (const issue of error.issues ?? []) {
+        if (
+          issue.field === 'email' ||
+          issue.field === 'password' ||
+          issue.field === 'handle' ||
+          issue.field === 'display_name'
+        ) {
+          nextErrors[issue.field] = issue.message;
+        }
+      }
+      if (Object.keys(nextErrors).length === 0) {
+        if (error.status === 409) {
+          const message =
+            error.message ||
+            'このメールアドレスまたはユーザー名はすでに使われています。';
+          const code = error.code.toLowerCase();
+          if (code.includes('email')) {
+            nextErrors.email = message;
+          } else if (code.includes('handle')) {
+            nextErrors.handle = message;
+          } else {
+            nextErrors.email = message;
+            nextErrors.handle = message;
+          }
+        } else if (error.retryAfterSeconds) {
+          nextErrors.form = `${error.retryAfterSeconds}秒後に再度お試しください。`;
+        } else {
+          nextErrors.form = error.message;
+        }
+      }
+      setErrors(nextErrors);
+      return;
+    }
+    if (error.reason === 'storageSaveFailed') {
+      setErrors({ form: '登録に失敗しました。' });
+      return;
+    }
+    setErrors({ form: error.message });
   }
 
   return (

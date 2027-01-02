@@ -1,7 +1,24 @@
 export { AuthProvider, useAuth } from './AuthProvider';
-export { AuthorizedApiClient } from './authorized-client';
+export {
+  type AuthSessionTokenProvider,
+  createAuthorizedApiClient,
+  createAuthRetryInterceptor,
+} from './authorized-client';
 export { authApi, authSession, authorizedApiClient } from './instance';
-export { AuthSession, type AuthSnapshot, type AuthStatus } from './session';
+export {
+  type AuthActor,
+  AuthSession,
+  type AuthSnapshot,
+  type AuthStatus,
+  type LogoutIncompleteError,
+  type RefreshAccessTokenOptions,
+  type SessionChangedError,
+  type SignedOutError,
+  type StorageClearFailedError,
+  type StorageSaveFailedError,
+  type TransientRefreshError,
+  type UnauthorizedRefreshError,
+} from './session';
 export {
   AUTH_STORAGE_KEY,
   type AuthStorage,
