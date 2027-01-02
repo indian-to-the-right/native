@@ -1,38 +1,32 @@
 import type { Error as ErrorBody, FieldError } from './generated/types';
 
-type ApiErrorInit = {
-  status: number;
-  code: string;
-  message: string;
-  issues?: FieldError[];
-  retryAfterSeconds?: number;
+export type ServerUrlMissingError = {
+  readonly reason: 'serverUrlMissing';
+  readonly message: string;
 };
 
-export class ApiError extends Error {
+export type NetworkError = {
+  readonly reason: 'network';
+  readonly message: string;
+};
+
+export type InvalidResponseError = {
+  readonly reason: 'invalidResponse';
+  readonly status?: number;
+  readonly message: string;
+};
+
+export type HttpError = {
+  readonly reason: 'http';
   readonly status: number;
   readonly code: string;
+  readonly message: string;
   readonly issues?: FieldError[];
   readonly retryAfterSeconds?: number;
+};
 
-  constructor({
-    status,
-    code,
-    message,
-    issues,
-    retryAfterSeconds,
-  }: ApiErrorInit) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-    this.issues = issues;
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-
-  get isValidationError(): boolean {
-    return this.status === 422 || this.code === 'validation_error';
-  }
-}
+export type ApiError =
+  ServerUrlMissingError | NetworkError | InvalidResponseError | HttpError;
 
 export function parseRetryAfter(
   value: string | null | undefined,
@@ -76,49 +70,51 @@ const DEFAULT_NETWORK_ERROR_MESSAGE = '通信に失敗しました。';
 const SERVER_URL_MISSING_MESSAGE = 'サーバーの URL が設定されていません。';
 const INVALID_RESPONSE_MESSAGE = '応答を読み取れませんでした。';
 
-export function createServerUrlMissingError(): ApiError {
-  return new ApiError({
-    status: 0,
-    code: 'server_url_missing',
+export function createServerUrlMissingError(): ServerUrlMissingError {
+  return {
+    reason: 'serverUrlMissing',
     message: SERVER_URL_MISSING_MESSAGE,
-  });
+  };
 }
 
-export function createNetworkError(): ApiError {
-  return new ApiError({
-    status: 0,
-    code: 'network_error',
+export function createNetworkError(): NetworkError {
+  return {
+    reason: 'network',
     message: DEFAULT_NETWORK_ERROR_MESSAGE,
-  });
+  };
 }
 
-export function createInvalidResponseError(status = 0): ApiError {
-  return new ApiError({
-    status,
-    code: 'invalid_response',
+export function createInvalidResponseError(
+  status?: number,
+): InvalidResponseError {
+  return {
+    reason: 'invalidResponse',
+    ...(status !== undefined ? { status } : {}),
     message: INVALID_RESPONSE_MESSAGE,
-  });
+  };
 }
 
 export function parseErrorBody(
   status: number,
   body: unknown,
   retryAfterHeader?: string | null,
-): ApiError {
+): HttpError {
   const retryAfterSeconds = parseRetryAfter(retryAfterHeader);
   if (isErrorBody(body)) {
-    return new ApiError({
+    return {
+      reason: 'http',
       status,
       code: body.code,
       message: body.message,
       issues: body.issues,
       retryAfterSeconds,
-    });
+    };
   }
-  return new ApiError({
+  return {
+    reason: 'http',
     status,
     code: `http_${status}`,
     message: DEFAULT_NETWORK_ERROR_MESSAGE,
     retryAfterSeconds,
-  });
+  };
 }

@@ -25,7 +25,7 @@ test('送信失敗後の同じ内容の再送では同じ Idempotency-Key を使
   const first = await client.startRide(input);
   expect(first.isErr()).toBe(true);
   if (first.isErr()) {
-    expect(first.error).toMatchObject({ code: 'network_error' });
+    expect(first.error).toMatchObject({ reason: 'network' });
   }
   expect((await client.startRide(input)).isOk()).toBe(true);
 
@@ -75,14 +75,14 @@ test('内容が違う再送と成功後の操作では別の Idempotency-Key を
   });
   expect(first.isErr()).toBe(true);
   if (first.isErr()) {
-    expect(first.error).toMatchObject({ code: 'network_error' });
+    expect(first.error).toMatchObject({ reason: 'network' });
   }
   const second = await client.startRide({
     started_at: '2026-09-12T10:00:00+09:00',
   });
   expect(second.isErr()).toBe(true);
   if (second.isErr()) {
-    expect(second.error).toMatchObject({ code: 'network_error' });
+    expect(second.error).toMatchObject({ reason: 'network' });
   }
   expect(
     (
@@ -123,7 +123,7 @@ test('createPost でも失敗後の同じ内容の再送で同じ Idempotency-Ke
   const first = await client.createPost(input);
   expect(first.isErr()).toBe(true);
   if (first.isErr()) {
-    expect(first.error).toMatchObject({ code: 'network_error' });
+    expect(first.error).toMatchObject({ reason: 'network' });
   }
   expect((await client.createPost(input)).isOk()).toBe(true);
 

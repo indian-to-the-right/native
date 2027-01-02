@@ -1,5 +1,4 @@
 import { ApiClient, type FetchInit } from '@/api/client';
-import { ApiError } from '@/api/errors';
 
 test('本人向け API は Bearer トークンを付け、公開 API と認証 API には付けない', async () => {
   const fetchMock = jest
@@ -67,7 +66,7 @@ test('本人向け API は Bearer トークンを付け、公開 API と認証 A
   );
 });
 
-test('422 の項目別メッセージと 429 の Retry-After を Err(ApiError) で返す', async () => {
+test('422 の項目別メッセージと 429 の Retry-After を HttpError で返す', async () => {
   const fetchMock = jest
     .fn<Promise<Response>, [string, FetchInit]>()
     .mockResolvedValueOnce(
@@ -110,8 +109,8 @@ test('422 の項目別メッセージと 429 の Retry-After を Err(ApiError) �
   });
   expect(validationResult.isErr()).toBe(true);
   if (validationResult.isErr()) {
-    expect(validationResult.error).toBeInstanceOf(ApiError);
     expect(validationResult.error).toMatchObject({
+      reason: 'http',
       status: 422,
       code: 'validation_error',
       message: '入力内容を確認してください。',
@@ -125,6 +124,7 @@ test('422 の項目別メッセージと 429 の Retry-After を Err(ApiError) �
   expect(rateLimitResult.isErr()).toBe(true);
   if (rateLimitResult.isErr()) {
     expect(rateLimitResult.error).toMatchObject({
+      reason: 'http',
       status: 429,
       code: 'rate_limited',
       retryAfterSeconds: 30,
@@ -231,7 +231,7 @@ test('秘密情報や送信内容をログに出さない', async () => {
 
     expect(result.isErr()).toBe(true);
     if (result.isErr()) {
-      expect(result.error).toBeInstanceOf(ApiError);
+      expect(result.error.reason).toBe('http');
       expect(JSON.stringify(result.error)).not.toContain('secret-token');
       expect(JSON.stringify(result.error)).not.toContain('secret-password');
       expect(JSON.stringify(result.error)).not.toContain('35.1');
@@ -244,7 +244,7 @@ test('秘密情報や送信内容をログに出さない', async () => {
   }
 });
 
-test('URL 未設定・通信失敗・不正レスポンスを Err(ApiError) として返す', async () => {
+test('URL 未設定・通信失敗・不正レスポンスを判別可能な ApiError として返す', async () => {
   const unconfiguredClient = new ApiClient({
     serverUrl: '',
     fetchImpl: jest.fn(),
@@ -255,10 +255,8 @@ test('URL 未設定・通信失敗・不正レスポンスを Err(ApiError) と�
   });
   expect(missingUrlResult.isErr()).toBe(true);
   if (missingUrlResult.isErr()) {
-    expect(missingUrlResult.error).toBeInstanceOf(ApiError);
     expect(missingUrlResult.error).toMatchObject({
-      status: 0,
-      code: 'server_url_missing',
+      reason: 'serverUrlMissing',
     });
   }
 
@@ -272,10 +270,8 @@ test('URL 未設定・通信失敗・不正レスポンスを Err(ApiError) と�
   });
   expect(networkResult.isErr()).toBe(true);
   if (networkResult.isErr()) {
-    expect(networkResult.error).toBeInstanceOf(ApiError);
     expect(networkResult.error).toMatchObject({
-      status: 0,
-      code: 'network_error',
+      reason: 'network',
     });
   }
 
@@ -294,10 +290,9 @@ test('URL 未設定・通信失敗・不正レスポンスを Err(ApiError) と�
   });
   expect(invalidJsonResult.isErr()).toBe(true);
   if (invalidJsonResult.isErr()) {
-    expect(invalidJsonResult.error).toBeInstanceOf(ApiError);
     expect(invalidJsonResult.error).toMatchObject({
+      reason: 'invalidResponse',
       status: 200,
-      code: 'invalid_response',
     });
   }
 });
@@ -327,7 +322,7 @@ test('interceptors でリクエストヘッダー加工やエラー時の再試�
           ...options,
           headers: { ...options.headers, 'X-Attempt': '1' },
         }).orElse((error) =>
-          error.status === 401
+          error.reason === 'http' && error.status === 401
             ? next({
                 ...options,
                 headers: { ...options.headers, 'X-Attempt': '2' },
