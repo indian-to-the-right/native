@@ -60,7 +60,6 @@ export type ApiRequestInterceptor = <T>(
 
 export type ApiClientOptions = {
   serverUrl?: string;
-  getAccessToken?: () => string | null | Promise<string | null>;
   fetchImpl?: FetchLike;
   idempotencyKeys?: IdempotencyKeyStore;
   interceptors?: ApiRequestInterceptor[];
@@ -99,49 +98,75 @@ async function readErrorBody(response: FetchResponse): Promise<unknown> {
 
 export class ApiClient {
   private readonly serverUrl?: string;
-  private readonly getAccessToken?: () =>
-    | string
-    | null
-    | Promise<string | null>;
   private readonly fetchImpl: FetchLike;
   private readonly idempotencyKeys: IdempotencyKeyStore;
   private readonly interceptors: readonly ApiRequestInterceptor[];
 
   constructor(options: ApiClientOptions = {}) {
     this.serverUrl = options.serverUrl;
-    this.getAccessToken = options.getAccessToken;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.idempotencyKeys = options.idempotencyKeys ?? new IdempotencyKeyStore();
     this.interceptors = options.interceptors ?? [];
   }
 
-  request<T>(options: ApiRequestOptions): ResultAsync<T | undefined, ApiError> {
-    const dispatch = (
-      index: number,
-      currentOptions: ApiRequestOptions,
-    ): ResultAsync<T | undefined, ApiError> => {
-      const interceptor = this.interceptors[index];
-      if (!interceptor) {
-        return this.executeRequest<T>(currentOptions);
-      }
-      return interceptor(currentOptions, (nextOptions) =>
-        dispatch(index + 1, nextOptions),
-      );
-    };
-    return dispatch(0, options);
+  request<T>(options: ApiRequestOptions): ResultAsync<T, ApiError> {
+    return this.send<T>(options).andThen((value) =>
+      value === undefined ? err(createInvalidResponseError()) : ok(value),
+    );
   }
 
-  private executeRequest<T>({
-    method,
-    path,
-    query,
-    body,
-    headers,
-    signal,
-  }: ApiRequestOptions): ResultAsync<T | undefined, ApiError> {
-    return new ResultAsync(
-      this.performFetch<T>({ method, path, query, body, headers, signal }),
+  requestNoContent(options: ApiRequestOptions): ResultAsync<void, ApiError> {
+    return this.send<void>(options).map(() => undefined);
+  }
+
+  uploadPhoto(formData: FormData): ResultAsync<Photo, ApiError> {
+    return this.request<Photo>({
+      method: 'POST',
+      path: '/photos',
+      body: formData,
+    });
+  }
+
+  getPhoto(photoId: string): ResultAsync<Blob, ApiError> {
+    return this.request<Blob>({
+      method: 'GET',
+      path: `/photos/${encodeURIComponent(photoId)}`,
+    });
+  }
+
+  getPublicPhoto(postId: string, photoId: string): ResultAsync<Blob, ApiError> {
+    return this.request<Blob>({
+      method: 'GET',
+      path: `/public/posts/${encodeURIComponent(postId)}/photos/${encodeURIComponent(photoId)}`,
+    });
+  }
+
+  startRide(input: StartRideInput): ResultAsync<RecordingRide, ApiError> {
+    return this.postWithIdempotencyKey<RecordingRide>(
+      'startRide',
+      '/rides',
+      input,
     );
+  }
+
+  createPost(input: CreatePostInput): ResultAsync<CreatedPost, ApiError> {
+    return this.postWithIdempotencyKey<CreatedPost>(
+      'createPost',
+      '/posts',
+      input,
+    );
+  }
+
+  private send<T>(
+    options: ApiRequestOptions,
+  ): ResultAsync<T | undefined, ApiError> {
+    const chain = this.interceptors.reduceRight<
+      (current: ApiRequestOptions) => ResultAsync<T | undefined, ApiError>
+    >(
+      (next, interceptor) => (current) => interceptor(current, next),
+      (current) => new ResultAsync(this.performFetch<T>(current)),
+    );
+    return chain(options);
   }
 
   private async performFetch<T>({
@@ -161,13 +186,6 @@ export class ApiClient {
       Accept: 'application/json',
       ...headers,
     };
-
-    if (requiresAuth(path) && this.getAccessToken) {
-      const accessToken = await this.getAccessToken();
-      if (accessToken) {
-        requestHeaders.Authorization = `Bearer ${accessToken}`;
-      }
-    }
 
     const init: FetchInit = {
       method,
@@ -225,44 +243,6 @@ export class ApiClient {
     return ok(undefined);
   }
 
-  uploadPhoto(formData: FormData): ResultAsync<Photo, ApiError> {
-    return this.request<Photo>({
-      method: 'POST',
-      path: '/photos',
-      body: formData,
-    }).andThen((result) => this.requireResult(result));
-  }
-
-  getPhoto(photoId: string): ResultAsync<Blob, ApiError> {
-    return this.request<Blob>({
-      method: 'GET',
-      path: `/photos/${encodeURIComponent(photoId)}`,
-    }).andThen((result) => this.requireResult(result));
-  }
-
-  getPublicPhoto(postId: string, photoId: string): ResultAsync<Blob, ApiError> {
-    return this.request<Blob>({
-      method: 'GET',
-      path: `/public/posts/${encodeURIComponent(postId)}/photos/${encodeURIComponent(photoId)}`,
-    }).andThen((result) => this.requireResult(result));
-  }
-
-  startRide(input: StartRideInput): ResultAsync<RecordingRide, ApiError> {
-    return this.postWithIdempotencyKey<RecordingRide>(
-      'startRide',
-      '/rides',
-      input,
-    );
-  }
-
-  createPost(input: CreatePostInput): ResultAsync<CreatedPost, ApiError> {
-    return this.postWithIdempotencyKey<CreatedPost>(
-      'createPost',
-      '/posts',
-      input,
-    );
-  }
-
   private postWithIdempotencyKey<T>(
     operation: string,
     path: string,
@@ -274,17 +254,10 @@ export class ApiClient {
       path,
       body: payload,
       headers: { 'Idempotency-Key': idempotencyKey },
-    }).andThen((result) => {
+    }).map((result) => {
       this.idempotencyKeys.complete(operation, payload);
-      return this.requireResult(result);
+      return result;
     });
-  }
-
-  private requireResult<T>(result: T | undefined): Result<T, ApiError> {
-    if (result === undefined) {
-      return err(createInvalidResponseError());
-    }
-    return ok(result);
   }
 }
 

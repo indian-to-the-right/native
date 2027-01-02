@@ -17,7 +17,6 @@ test('送信失敗後の同じ内容の再送では同じ Idempotency-Key を使
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
     fetchImpl: fetchMock,
   });
   const input = { started_at: '2026-09-12T09:00:00+09:00' };
@@ -66,7 +65,6 @@ test('内容が違う再送と成功後の操作では別の Idempotency-Key を
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
     fetchImpl: fetchMock,
   });
 
@@ -115,7 +113,6 @@ test('createPost でも失敗後の同じ内容の再送で同じ Idempotency-Ke
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
     fetchImpl: fetchMock,
   });
   const input = { text: '海沿いを走ってきました。' };

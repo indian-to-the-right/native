@@ -1,6 +1,23 @@
-import { ApiClient, type FetchInit } from '@/api/client';
+import { errAsync } from 'neverthrow';
 
-test('本人向け API は Bearer トークンを付け、公開 API と認証 API には付けない', async () => {
+import {
+  ApiClient,
+  type ApiRequestInterceptor,
+  type FetchInit,
+  requiresAuth,
+} from '@/api/client';
+
+function createBearerInterceptor(token: string): ApiRequestInterceptor {
+  return (options, next) =>
+    requiresAuth(options.path)
+      ? next({
+          ...options,
+          headers: { ...options.headers, Authorization: `Bearer ${token}` },
+        })
+      : next(options);
+}
+
+test('requiresAuth を使う interceptor で本人向け API のみに Bearer トークンを付けられる', async () => {
   const fetchMock = jest
     .fn<Promise<Response>, [string, FetchInit]>()
     .mockResolvedValueOnce(
@@ -23,7 +40,7 @@ test('本人向け API は Bearer トークンを付け、公開 API と認証 A
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
+    interceptors: [createBearerInterceptor('token-123')],
     fetchImpl: fetchMock,
   });
 
@@ -98,7 +115,6 @@ test('422 の項目別メッセージと 429 の Retry-After を HttpError で�
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
     fetchImpl: fetchMock,
   });
 
@@ -132,7 +148,7 @@ test('422 の項目別メッセージと 429 の Retry-After を HttpError で�
   }
 });
 
-test('204 は本文なしで返し、multipart は Content-Type を固定しない', async () => {
+test('204 は requestNoContent で成功し、multipart は Content-Type を固定しない', async () => {
   const fetchMock = jest
     .fn<Promise<Response>, [string, FetchInit]>()
     .mockResolvedValueOnce(new Response(null, { status: 204 }))
@@ -149,11 +165,10 @@ test('204 は本文なしで返し、multipart は Content-Type を固定しな�
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
     fetchImpl: fetchMock,
   });
 
-  const result = await client.request({
+  const result = await client.requestNoContent({
     method: 'POST',
     path: '/auth/logout',
     body: { refresh_token: 'refresh-token' },
@@ -186,7 +201,7 @@ test('画像レスポンスは Blob として返し、公開写真には認証�
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
+    interceptors: [createBearerInterceptor('token-123')],
     fetchImpl: fetchMock,
   });
 
@@ -218,7 +233,7 @@ test('秘密情報や送信内容をログに出さない', async () => {
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'secret-token',
+    interceptors: [createBearerInterceptor('secret-token')],
     fetchImpl: fetchMock,
   });
 
@@ -327,7 +342,7 @@ test('interceptors でリクエストヘッダー加工やエラー時の再試�
                 ...options,
                 headers: { ...options.headers, 'X-Attempt': '2' },
               })
-            : next(options),
+            : errAsync(error),
         ),
     ],
   });
