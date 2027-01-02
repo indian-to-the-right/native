@@ -31,9 +31,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: true,
     bundleIdentifier: 'io.github.indiantotheright.michisugara',
     ...(releaseBuildNumber ? { buildNumber: releaseBuildNumber } : {}),
-    ...(googleMapsIosApiKey
-      ? { config: { googleMapsApiKey: googleMapsIosApiKey } }
-      : {}),
   },
   android: {
     package: 'io.github.indiantotheright.michisugara',
@@ -45,16 +42,41 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
-    ...(googleMapsAndroidApiKey
-      ? { config: { googleMaps: { apiKey: googleMapsAndroidApiKey } } }
-      : {}),
   },
-  plugins: ['expo-router', 'expo-status-bar', 'expo-secure-store'],
+  plugins: [
+    'expo-router',
+    'expo-status-bar',
+    'expo-secure-store',
+    'expo-font',
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission:
+          '現在地を地図に表示し、走行記録を残すために位置情報を使用します。',
+      },
+    ],
+    [
+      'react-native-maps',
+      {
+        ...(googleMapsIosApiKey
+          ? { iosGoogleMapsApiKey: googleMapsIosApiKey }
+          : {}),
+        ...(googleMapsAndroidApiKey
+          ? { androidGoogleMapsApiKey: googleMapsAndroidApiKey }
+          : {}),
+      },
+    ],
+    './plugins/with-room-proguard.cjs',
+  ],
   experiments: {
     typedRoutes: true,
   },
   extra: {
     ...config.extra,
     serverUrl: serverUrl ?? null,
+    googleMapsConfigured: {
+      ios: Boolean(googleMapsIosApiKey),
+      android: Boolean(googleMapsAndroidApiKey),
+    },
   },
 });

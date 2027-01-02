@@ -1,0 +1,49 @@
+appId: io.github.indiantotheright.michisugara
+name: 位置情報拒否から許可後に現在地を表示する
+---
+- setLocation:
+    latitude: 35.6812
+    longitude: 139.7671
+- launchApp:
+    clearState: true
+    permissions:
+      location: unset
+- extendedWaitUntil:
+    visible:
+      id: "map-view"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "map-request-location-button"
+    timeout: 15000
+- tapOn:
+    id: "map-request-location-button"
+- tapOn:
+    id: "location-reason-confirm"
+- tapOn:
+    text: "Don't allow"
+    optional: true
+- tapOn:
+    text: "Don’t allow"
+    optional: true
+- tapOn:
+    text: "Don't Allow"
+    optional: true
+- tapOn:
+    text: "Don’t Allow"
+    optional: true
+- tapOn:
+    text: "許可しない"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "location-status-denied"
+    timeout: 15000
+- assertVisible: "位置情報の利用が許可されていません"
+- launchApp:
+    permissions:
+      location: allow
+- extendedWaitUntil:
+    visible:
+      id: "map-recenter-button"
+    timeout: 20000
