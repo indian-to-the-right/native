@@ -1,22 +1,42 @@
-import { Tabs } from 'expo-router';
+import { NativeTabs } from 'expo-router/native-tabs';
+
+import { colors } from '@/theme';
 
 export default function TabLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerTintColor: '#0f172a',
-        sceneStyle: { backgroundColor: '#f8fafc' },
-        tabBarActiveTintColor: '#0f172a',
-        tabBarInactiveTintColor: '#94a3b8',
-        tabBarIcon: () => null,
+    <NativeTabs
+      backgroundColor={colors.surface}
+      tintColor={colors.tabActive}
+      iconColor={{ default: colors.tabInactive, selected: colors.tabActive }}
+      labelStyle={{
+        default: { color: colors.tabInactive },
+        selected: { color: colors.tabActive },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: '地図' }} />
-      <Tabs.Screen
-        name="timeline"
-        options={{ title: 'タイムライン', href: '/timeline/friend' }}
-      />
-      <Tabs.Screen name="account" options={{ title: 'アカウント' }} />
-    </Tabs>
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'map', selected: 'map.fill' }}
+          md="map"
+        />
+        <NativeTabs.Trigger.Label>地図</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="timeline">
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'person.2', selected: 'person.2.fill' }}
+          md="group"
+        />
+        <NativeTabs.Trigger.Label>タイムライン</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="account">
+        <NativeTabs.Trigger.Icon
+          sf={{
+            default: 'person.crop.circle',
+            selected: 'person.crop.circle.fill',
+          }}
+          md="account_circle"
+        />
+        <NativeTabs.Trigger.Label>アカウント</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }

@@ -1,6 +1,8 @@
 import type { PropsWithChildren } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
+import { spacing } from '@/theme';
+
 export function ScreenBody({ children }: PropsWithChildren) {
   return (
     <ScrollView
@@ -15,7 +17,7 @@ export function ScreenBody({ children }: PropsWithChildren) {
 const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
-    gap: 16,
-    padding: 24,
+    gap: spacing.lg,
+    padding: spacing.xxl,
   },
 });

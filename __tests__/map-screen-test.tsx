@@ -17,6 +17,10 @@ import MapScreen from '../src/app/(tabs)/index';
 
 const mockAnimateToRegion = jest.fn();
 
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
 jest.mock('react-native-maps', () => {
   const React = require('react');
   const { Pressable, View } = require('react-native');

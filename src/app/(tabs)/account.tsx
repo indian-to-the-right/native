@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   type AccountService,
@@ -20,6 +21,7 @@ import type { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { validateDisplayName } from '@/auth/validation';
 import { ScreenBody } from '@/components/ScreenBody';
+import { colors, fontSize, radius, spacing } from '@/theme';
 
 type DisplayNameErrors = {
   display_name?: string;
@@ -186,302 +188,314 @@ export default function AccountScreen({
   }
 
   return (
-    <ScreenBody>
-      {status === 'loading' ? <ActivityIndicator /> : null}
-      {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
-      {status === 'signedOut' ? (
-        <View style={styles.section}>
-          <Text testID="account-signed-out" style={styles.description}>
-            ログインしていません。
-          </Text>
-          <Link href="/login" asChild>
-            <Pressable style={styles.link} accessibilityRole="link">
-              <Text style={styles.linkLabel}>ログイン</Text>
-            </Pressable>
-          </Link>
-          <Link href="/register" asChild>
-            <Pressable style={styles.link} accessibilityRole="link">
-              <Text style={styles.linkLabel}>新規登録</Text>
-            </Pressable>
-          </Link>
-        </View>
-      ) : null}
-      {status === 'signedIn' ? (
-        <View testID="account-signed-in" style={styles.section}>
-          {isLoadingAccount && !account ? <ActivityIndicator /> : null}
-          {accountLoadError ? (
-            <>
-              <Text testID="account-load-error" style={styles.error}>
-                {accountLoadError}
-              </Text>
-              <Pressable
-                testID="account-reload"
-                style={styles.link}
-                onPress={() => void loadAccount()}
-                accessibilityRole="button"
-                accessibilityLabel="本人情報を再読み込みする"
-              >
-                <Text style={styles.linkLabel}>再読み込み</Text>
+    <SafeAreaView
+      style={styles.container}
+      edges={Platform.OS === 'android' ? ['top'] : []}
+    >
+      <ScreenBody>
+        {status === 'loading' ? <ActivityIndicator /> : null}
+        {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
+        {status === 'signedOut' ? (
+          <View style={styles.section}>
+            <Text testID="account-signed-out" style={styles.description}>
+              ログインしていません。
+            </Text>
+            <Link href="/login" asChild>
+              <Pressable style={styles.link} accessibilityRole="link">
+                <Text style={styles.linkLabel}>ログイン</Text>
               </Pressable>
-            </>
-          ) : null}
-          {account ? (
-            <View style={styles.accountCard}>
-              <Pressable
-                testID="account-display-name"
-                onPress={openDisplayNameDialog}
-                accessibilityRole="button"
-                accessibilityLabel="表示名を変更"
-                style={styles.nameRow}
-              >
-                <Text testID="account-display-name-text" style={styles.name}>
-                  {account.display_name}
+            </Link>
+            <Link href="/register" asChild>
+              <Pressable style={styles.link} accessibilityRole="link">
+                <Text style={styles.linkLabel}>新規登録</Text>
+              </Pressable>
+            </Link>
+          </View>
+        ) : null}
+        {status === 'signedIn' ? (
+          <View testID="account-signed-in" style={styles.section}>
+            {isLoadingAccount && !account ? <ActivityIndicator /> : null}
+            {accountLoadError ? (
+              <>
+                <Text testID="account-load-error" style={styles.error}>
+                  {accountLoadError}
                 </Text>
-                <Text style={styles.editIcon}>✎</Text>
-              </Pressable>
-              <Text testID="account-handle" style={styles.description}>
-                @{account.handle}
-              </Text>
-              <Text testID="account-email" style={styles.description}>
-                {account.email}
-              </Text>
+                <Pressable
+                  testID="account-reload"
+                  style={styles.link}
+                  onPress={() => void loadAccount()}
+                  accessibilityRole="button"
+                  accessibilityLabel="本人情報を再読み込みする"
+                >
+                  <Text style={styles.linkLabel}>再読み込み</Text>
+                </Pressable>
+              </>
+            ) : null}
+            {account ? (
+              <View style={styles.accountCard}>
+                <Pressable
+                  testID="account-display-name"
+                  onPress={openDisplayNameDialog}
+                  accessibilityRole="button"
+                  accessibilityLabel="表示名を変更"
+                  style={styles.nameRow}
+                >
+                  <Text testID="account-display-name-text" style={styles.name}>
+                    {account.display_name}
+                  </Text>
+                  <Text style={styles.editIcon}>✎</Text>
+                </Pressable>
+                <Text testID="account-handle" style={styles.description}>
+                  @{account.handle}
+                </Text>
+                <Text testID="account-email" style={styles.description}>
+                  {account.email}
+                </Text>
+              </View>
+            ) : null}
+            <View style={styles.menu}>
+              <Link href="/friends" asChild>
+                <Pressable
+                  testID="account-friends-link"
+                  style={StyleSheet.flatten([styles.row, styles.rowLast])}
+                  accessibilityRole="link"
+                >
+                  <Text style={styles.rowLabel}>友だち管理</Text>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+              </Link>
             </View>
-          ) : null}
-          <View style={styles.menu}>
-            <Link href="/friends" asChild>
+            <View style={styles.menu}>
               <Pressable
-                testID="account-friends-link"
-                style={StyleSheet.flatten([styles.row, styles.rowLast])}
-                accessibilityRole="link"
+                testID="account-logout"
+                style={styles.row}
+                onPress={handleLogout}
+                disabled={isLoggingOut}
+                accessibilityRole="button"
+                accessibilityLabel="ログアウトする"
               >
-                <Text style={styles.rowLabel}>友だち管理</Text>
-                <Text style={styles.chevron}>›</Text>
+                <Text style={styles.rowLabel}>ログアウト</Text>
+                {isLoggingOut ? (
+                  <ActivityIndicator color={colors.text} />
+                ) : null}
               </Pressable>
-            </Link>
+              <Link href="/delete-account" asChild>
+                <Pressable
+                  testID="account-delete-link"
+                  style={StyleSheet.flatten([styles.row, styles.rowLast])}
+                  accessibilityRole="link"
+                  accessibilityLabel="退会する"
+                >
+                  <Text style={styles.dangerLabel}>退会する</Text>
+                </Pressable>
+              </Link>
+            </View>
           </View>
-          <View style={styles.menu}>
-            <Pressable
-              testID="account-logout"
-              style={styles.row}
-              onPress={handleLogout}
-              disabled={isLoggingOut}
-              accessibilityRole="button"
-              accessibilityLabel="ログアウトする"
-            >
-              <Text style={styles.rowLabel}>ログアウト</Text>
-              {isLoggingOut ? <ActivityIndicator color="#0f172a" /> : null}
-            </Pressable>
-            <Link href="/delete-account" asChild>
-              <Pressable
-                testID="account-delete-link"
-                style={StyleSheet.flatten([styles.row, styles.rowLast])}
-                accessibilityRole="link"
-                accessibilityLabel="退会する"
-              >
-                <Text style={styles.dangerLabel}>退会する</Text>
-              </Pressable>
-            </Link>
-          </View>
-        </View>
-      ) : null}
-      <Modal
-        visible={isEditingDisplayName}
-        transparent
-        animationType="fade"
-        onRequestClose={closeDisplayNameDialog}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        ) : null}
+        <Modal
+          visible={isEditingDisplayName}
+          transparent
+          animationType="fade"
+          onRequestClose={closeDisplayNameDialog}
         >
-          <View testID="account-display-name-dialog" style={styles.modalCard}>
-            <Text style={styles.modalTitle}>表示名を変更</Text>
-            <TextInput
-              testID="account-display-name-input"
-              style={styles.input}
-              value={displayName}
-              onChangeText={setDisplayName}
-              onSubmitEditing={handleSaveDisplayName}
-              returnKeyType="done"
-              autoCapitalize="none"
-              accessibilityLabel="表示名"
-            />
-            {displayNameErrors.display_name ? (
-              <Text style={styles.error}>{displayNameErrors.display_name}</Text>
-            ) : null}
-            {displayNameErrors.form ? (
-              <Text style={styles.error}>{displayNameErrors.form}</Text>
-            ) : null}
-            <View style={styles.modalActions}>
-              <Pressable
-                testID="account-display-name-cancel"
-                style={styles.cancelButton}
-                onPress={closeDisplayNameDialog}
-                disabled={isSavingDisplayName}
-                accessibilityRole="button"
-                accessibilityLabel="表示名の変更をキャンセルする"
-              >
-                <Text style={styles.cancelLabel}>キャンセル</Text>
-              </Pressable>
-              <Pressable
-                testID="account-display-name-save"
-                style={styles.saveButton}
-                onPress={handleSaveDisplayName}
-                disabled={isSavingDisplayName}
-                accessibilityRole="button"
-                accessibilityLabel="表示名を保存する"
-              >
-                {isSavingDisplayName ? (
-                  <ActivityIndicator color="#ffffff" />
-                ) : (
-                  <Text style={styles.saveLabel}>保存</Text>
-                )}
-              </Pressable>
+          <KeyboardAvoidingView
+            style={styles.modalOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View testID="account-display-name-dialog" style={styles.modalCard}>
+              <Text style={styles.modalTitle}>表示名を変更</Text>
+              <TextInput
+                testID="account-display-name-input"
+                style={styles.input}
+                value={displayName}
+                onChangeText={setDisplayName}
+                onSubmitEditing={handleSaveDisplayName}
+                returnKeyType="done"
+                autoCapitalize="none"
+                accessibilityLabel="表示名"
+              />
+              {displayNameErrors.display_name ? (
+                <Text style={styles.error}>
+                  {displayNameErrors.display_name}
+                </Text>
+              ) : null}
+              {displayNameErrors.form ? (
+                <Text style={styles.error}>{displayNameErrors.form}</Text>
+              ) : null}
+              <View style={styles.modalActions}>
+                <Pressable
+                  testID="account-display-name-cancel"
+                  style={styles.cancelButton}
+                  onPress={closeDisplayNameDialog}
+                  disabled={isSavingDisplayName}
+                  accessibilityRole="button"
+                  accessibilityLabel="表示名の変更をキャンセルする"
+                >
+                  <Text style={styles.cancelLabel}>キャンセル</Text>
+                </Pressable>
+                <Pressable
+                  testID="account-display-name-save"
+                  style={styles.saveButton}
+                  onPress={handleSaveDisplayName}
+                  disabled={isSavingDisplayName}
+                  accessibilityRole="button"
+                  accessibilityLabel="表示名を保存する"
+                >
+                  {isSavingDisplayName ? (
+                    <ActivityIndicator color={colors.primaryButtonText} />
+                  ) : (
+                    <Text style={styles.saveLabel}>保存</Text>
+                  )}
+                </Pressable>
+              </View>
             </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-    </ScreenBody>
+          </KeyboardAvoidingView>
+        </Modal>
+      </ScreenBody>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   section: {
-    gap: 16,
+    gap: spacing.lg,
   },
   accountCard: {
-    gap: 4,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
+    gap: spacing.xs,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
     alignSelf: 'flex-start',
   },
   name: {
-    fontSize: 22,
+    fontSize: fontSize.lg,
     fontWeight: '700',
-    color: '#0f172a',
+    color: colors.text,
   },
   editIcon: {
-    fontSize: 16,
-    color: '#64748b',
+    fontSize: fontSize.base,
+    color: colors.textSubtle,
   },
   description: {
-    fontSize: 15,
-    color: '#475569',
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
   },
   input: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
-    fontSize: 16,
-    color: '#0f172a',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    fontSize: fontSize.base,
+    color: colors.text,
   },
   menu: {
-    borderRadius: 12,
+    borderRadius: radius.lg,
     overflow: 'hidden',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 52,
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: colors.border,
   },
   rowLast: {
     borderBottomWidth: 0,
   },
   rowLabel: {
-    fontSize: 16,
-    color: '#0f172a',
+    fontSize: fontSize.base,
+    color: colors.text,
   },
   dangerLabel: {
-    fontSize: 16,
-    color: '#b91c1c',
+    fontSize: fontSize.base,
+    color: colors.danger,
   },
   chevron: {
     fontSize: 20,
-    color: '#94a3b8',
+    color: colors.textSubtle,
   },
   link: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
   },
   linkLabel: {
-    fontSize: 16,
+    fontSize: fontSize.base,
     fontWeight: '600',
-    color: '#0f172a',
+    color: colors.text,
   },
   error: {
-    fontSize: 13,
-    color: '#b91c1c',
+    fontSize: fontSize.xxs,
+    color: colors.danger,
   },
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',
-    padding: 24,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    padding: spacing.xxl,
+    backgroundColor: colors.modalOverlay,
   },
   modalCard: {
-    gap: 12,
-    padding: 20,
-    borderRadius: 14,
-    backgroundColor: '#ffffff',
+    gap: spacing.md,
+    padding: spacing.xl,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: fontSize.md,
     fontWeight: '700',
-    color: '#0f172a',
+    color: colors.text,
   },
   modalActions: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 4,
+    gap: spacing.md,
+    marginTop: spacing.xs,
   },
   cancelButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
+    borderColor: colors.secondaryButtonBorder,
+    backgroundColor: colors.secondaryButtonBackground,
   },
   cancelLabel: {
-    fontSize: 15,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#0f172a',
+    color: colors.secondaryButtonText,
   },
   saveButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
-    borderRadius: 10,
-    backgroundColor: '#0f172a',
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryButtonBackground,
   },
   saveLabel: {
-    fontSize: 15,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#ffffff',
+    color: colors.primaryButtonText,
   },
 });

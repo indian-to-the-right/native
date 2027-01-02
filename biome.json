@@ -33,6 +33,14 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "correctness": {
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": {
+            "skip": ["NativeTabs.Trigger.Label"]
+          }
+        }
+      },
       "nursery": {
         "noFloatingPromises": "error",
         "noMisusedPromises": "error",
@@ -40,10 +48,15 @@
         "useExhaustiveSwitchCases": "error"
       },
       "style": {
+        "noReactNativeLiteralColors": "error",
         "noRestrictedImports": {
           "level": "error",
           "options": {
             "paths": {
+              "expo-router": {
+                "importNames": ["Tabs"],
+                "message": "bottom nav は expo-router/native-tabs の NativeTabs を使ってください。"
+              },
               "xstate": {
                 "importNames": ["createMachine"],
                 "message": "XState v5 は setup API を使ってください。"
@@ -57,5 +70,17 @@
         "noImportCycles": "error"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/theme/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noReactNativeLiteralColors": "off"
+          }
+        }
+      }
+    }
+  ]
 }

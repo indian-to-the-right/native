@@ -7,6 +7,7 @@ import MapView, {
   Marker,
   PROVIDER_GOOGLE,
 } from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LocationReasonModal } from '@/components/map/LocationReasonModal';
 import { LocationStatusPanel } from '@/components/map/LocationStatusPanel';
@@ -17,6 +18,7 @@ import {
   type LocationService,
 } from '@/location/location-service';
 import { useCurrentLocation } from '@/location/use-current-location';
+import { colors, fontSize, radius, spacing } from '@/theme';
 
 const DEFAULT_MAP_REGION = {
   latitude: 36.2048,
@@ -32,6 +34,7 @@ type MapScreenProps = {
 export default function MapScreen({
   locationService = expoLocationService,
 }: MapScreenProps = {}) {
+  const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView>(null);
   const [selectedCoordinate, setSelectedCoordinate] =
     useState<Coordinate | null>(null);
@@ -95,21 +98,24 @@ export default function MapScreen({
           <Marker
             testID="current-location-marker"
             coordinate={locationState.coordinate}
-            pinColor="#2563eb"
+            pinColor={colors.mapCurrentMarker}
           />
         ) : null}
         {selectedCoordinate ? (
           <Marker
             testID="selected-location-marker"
             coordinate={selectedCoordinate}
-            pinColor="#dc2626"
+            pinColor={colors.mapSelectedMarker}
           />
         ) : null}
       </MapView>
       {locationState.status === 'permissionRequired' ? (
         <Pressable
           testID="map-request-location-button"
-          style={styles.recenterButton}
+          style={[
+            styles.recenterButton,
+            { bottom: insets.bottom + spacing.lg },
+          ]}
           onPress={() => setIsLocationReasonVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="現在地を使う"
@@ -121,7 +127,10 @@ export default function MapScreen({
       {locationState.status === 'available' ? (
         <Pressable
           testID="map-recenter-button"
-          style={styles.recenterButton}
+          style={[
+            styles.recenterButton,
+            { bottom: insets.bottom + spacing.lg },
+          ]}
           onPress={handleRecenter}
           accessibilityRole="button"
           accessibilityLabel="現在地に戻る"
@@ -152,21 +161,20 @@ const styles = StyleSheet.create({
   },
   recenterButton: {
     position: 'absolute',
-    right: 16,
-    bottom: 24,
+    right: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: '#ffffff',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.secondaryButtonBackground,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.secondaryButtonBorder,
   },
   recenterLabel: {
-    fontSize: 15,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#0f172a',
+    color: colors.secondaryButtonText,
   },
 });

@@ -11,6 +11,7 @@ import {
 import { useAuth } from '@/auth/AuthProvider';
 import { validateRegisterInput } from '@/auth/validation';
 import { ScreenBody } from '@/components/ScreenBody';
+import { colors, fontSize, radius, spacing } from '@/theme';
 
 type FormErrors = {
   email?: string;
@@ -157,7 +158,7 @@ export default function RegisterScreen() {
         accessibilityLabel="登録する"
       >
         {isSubmitting ? (
-          <ActivityIndicator color="#ffffff" />
+          <ActivityIndicator color={colors.primaryButtonText} />
         ) : (
           <Text style={styles.buttonLabel}>登録</Text>
         )}
@@ -171,38 +172,38 @@ export default function RegisterScreen() {
 
 const styles = StyleSheet.create({
   heading: {
-    fontSize: 24,
+    fontSize: fontSize.xl,
     fontWeight: '700',
-    color: '#0f172a',
+    color: colors.text,
   },
   input: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
-    fontSize: 16,
-    color: '#0f172a',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    fontSize: fontSize.base,
+    color: colors.text,
   },
   button: {
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
-    borderRadius: 10,
-    backgroundColor: '#0f172a',
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryButtonBackground,
   },
   buttonLabel: {
-    fontSize: 16,
+    fontSize: fontSize.base,
     fontWeight: '600',
-    color: '#ffffff',
+    color: colors.primaryButtonText,
   },
   link: {
-    fontSize: 15,
-    color: '#2563eb',
+    fontSize: fontSize.sm,
+    color: colors.link,
   },
   error: {
-    fontSize: 13,
-    color: '#b91c1c',
+    fontSize: fontSize.xxs,
+    color: colors.danger,
   },
 });

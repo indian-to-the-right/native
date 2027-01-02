@@ -15,6 +15,7 @@ import {
 import type { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { ScreenBody } from '@/components/ScreenBody';
+import { colors, fontSize, radius, spacing } from '@/theme';
 
 function formatDeleteAccountError(error: ApiError): string {
   if (error.reason === 'http' && error.retryAfterSeconds) {
@@ -140,7 +141,7 @@ export default function DeleteAccountScreen({
             accessibilityLabel="退会を確定する"
           >
             {isDeletingAccount ? (
-              <ActivityIndicator color="#ffffff" />
+              <ActivityIndicator color={colors.dangerButtonText} />
             ) : (
               <Text style={styles.deleteLabel}>退会する</Text>
             )}
@@ -163,57 +164,57 @@ export default function DeleteAccountScreen({
 
 const styles = StyleSheet.create({
   section: {
-    gap: 16,
+    gap: spacing.lg,
   },
   heading: {
-    fontSize: 24,
+    fontSize: fontSize.xl,
     fontWeight: '700',
-    color: '#0f172a',
+    color: colors.text,
   },
   description: {
-    fontSize: 15,
-    color: '#475569',
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
   },
   notice: {
-    gap: 8,
-    padding: 16,
-    borderRadius: 12,
+    gap: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: '#fecaca',
-    backgroundColor: '#fff7f7',
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerSurface,
   },
   noticeItem: {
-    fontSize: 15,
-    color: '#7f1d1d',
+    fontSize: fontSize.sm,
+    color: colors.dangerText,
   },
   error: {
-    fontSize: 13,
-    color: '#b91c1c',
+    fontSize: fontSize.xxs,
+    color: colors.danger,
   },
   deleteButton: {
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
-    borderRadius: 10,
-    backgroundColor: '#b91c1c',
+    borderRadius: radius.md,
+    backgroundColor: colors.dangerButtonBackground,
   },
   deleteLabel: {
-    fontSize: 16,
+    fontSize: fontSize.base,
     fontWeight: '600',
-    color: '#ffffff',
+    color: colors.dangerButtonText,
   },
   cancelButton: {
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
+    borderColor: colors.secondaryButtonBorder,
+    backgroundColor: colors.secondaryButtonBackground,
   },
   cancelLabel: {
-    fontSize: 16,
+    fontSize: fontSize.base,
     fontWeight: '600',
-    color: '#0f172a',
+    color: colors.secondaryButtonText,
   },
 });
