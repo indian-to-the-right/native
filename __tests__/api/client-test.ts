@@ -28,17 +28,27 @@ test('本人向け API は Bearer トークンを付け、公開 API と認証 A
     fetchImpl: fetchMock,
   });
 
-  await client.request({ method: 'GET', path: '/me' });
-  await client.request({
-    method: 'GET',
-    path: '/public/posts',
-    query: { limit: 20 },
-  });
-  await client.request({
-    method: 'POST',
-    path: '/auth/login',
-    body: { email: 'umi@example.com', password: 'secret-password' }, // gitleaks:allow
-  });
+  expect((await client.request({ method: 'GET', path: '/me' })).isOk()).toBe(
+    true,
+  );
+  expect(
+    (
+      await client.request({
+        method: 'GET',
+        path: '/public/posts',
+        query: { limit: 20 },
+      })
+    ).isOk(),
+  ).toBe(true);
+  expect(
+    (
+      await client.request({
+        method: 'POST',
+        path: '/auth/login',
+        body: { email: 'umi@example.com', password: 'secret-password' }, // gitleaks:allow
+      })
+    ).isOk(),
+  ).toBe(true);
 
   expect(fetchMock.mock.calls[0][0]).toBe('http://127.0.0.1:8000/v1/me');
   expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
@@ -57,7 +67,7 @@ test('本人向け API は Bearer トークンを付け、公開 API と認証 A
   );
 });
 
-test('422 の項目別メッセージと 429 の Retry-After を ApiError で返す', async () => {
+test('422 の項目別メッセージと 429 の Retry-After を Err(ApiError) で返す', async () => {
   const fetchMock = jest
     .fn<Promise<Response>, [string, FetchInit]>()
     .mockResolvedValueOnce(
@@ -93,29 +103,33 @@ test('422 の項目別メッセージと 429 の Retry-After を ApiError で返
     fetchImpl: fetchMock,
   });
 
-  const validationError = await client
-    .request({
-      method: 'POST',
-      path: '/auth/login',
-      body: { email: 'bad', password: 'secret-password' }, // gitleaks:allow
-    })
-    .catch((error: unknown) => error);
-  expect(validationError).toBeInstanceOf(ApiError);
-  expect(validationError).toMatchObject({
-    status: 422,
-    code: 'validation_error',
-    message: '入力内容を確認してください。',
-    issues: [{ field: 'email', message: 'メールアドレスが正しくありません。' }],
+  const validationResult = await client.request({
+    method: 'POST',
+    path: '/auth/login',
+    body: { email: 'bad', password: 'secret-password' }, // gitleaks:allow
   });
+  expect(validationResult.isErr()).toBe(true);
+  if (validationResult.isErr()) {
+    expect(validationResult.error).toBeInstanceOf(ApiError);
+    expect(validationResult.error).toMatchObject({
+      status: 422,
+      code: 'validation_error',
+      message: '入力内容を確認してください。',
+      issues: [
+        { field: 'email', message: 'メールアドレスが正しくありません。' },
+      ],
+    });
+  }
 
-  const rateLimitError = await client
-    .request({ method: 'GET', path: '/me' })
-    .catch((error: unknown) => error);
-  expect(rateLimitError).toMatchObject({
-    status: 429,
-    code: 'rate_limited',
-    retryAfterSeconds: 30,
-  });
+  const rateLimitResult = await client.request({ method: 'GET', path: '/me' });
+  expect(rateLimitResult.isErr()).toBe(true);
+  if (rateLimitResult.isErr()) {
+    expect(rateLimitResult.error).toMatchObject({
+      status: 429,
+      code: 'rate_limited',
+      retryAfterSeconds: 30,
+    });
+  }
 });
 
 test('204 は本文なしで返し、multipart は Content-Type を固定しない', async () => {
@@ -144,12 +158,18 @@ test('204 は本文なしで返し、multipart は Content-Type を固定しな�
     path: '/auth/logout',
     body: { refresh_token: 'refresh-token' },
   });
-  expect(result).toBeUndefined();
+  expect(result.isOk()).toBe(true);
+  if (result.isOk()) {
+    expect(result.value).toBeUndefined();
+  }
 
   const formData = new FormData();
   formData.append('file', 'image');
-  const photo = await client.uploadPhoto(formData);
-  expect(photo.id).toBe('photo-1');
+  const photoResult = await client.uploadPhoto(formData);
+  expect(photoResult.isOk()).toBe(true);
+  if (photoResult.isOk()) {
+    expect(photoResult.value.id).toBe('photo-1');
+  }
 
   const uploadInit = fetchMock.mock.calls[1][1];
   expect(uploadInit.body).toBe(formData);
@@ -170,9 +190,12 @@ test('画像レスポンスは Blob として返し、公開写真には認証�
     fetchImpl: fetchMock,
   });
 
-  const photo = await client.getPublicPhoto('post-1', 'photo-1');
+  const photoResult = await client.getPublicPhoto('post-1', 'photo-1');
+  expect(photoResult.isOk()).toBe(true);
+  if (photoResult.isOk()) {
+    expect(await photoResult.value.text()).toBe('abc');
+  }
 
-  expect(await photo.text()).toBe('abc');
   expect(fetchMock.mock.calls[0][0]).toBe(
     'http://127.0.0.1:8000/v1/public/posts/post-1/photos/photo-1',
   );
@@ -200,52 +223,61 @@ test('秘密情報や送信内容をログに出さない', async () => {
   });
 
   try {
-    const error = await client
-      .request({
-        method: 'POST',
-        path: '/me',
-        body: { password: 'secret-password', track: [{ lat: 35.1 }] }, // gitleaks:allow
-      })
-      .catch((caught: unknown) => caught);
+    const result = await client.request({
+      method: 'POST',
+      path: '/me',
+      body: { password: 'secret-password', track: [{ lat: 35.1 }] }, // gitleaks:allow
+    });
 
-    expect(error).toBeInstanceOf(ApiError);
+    expect(result.isErr()).toBe(true);
+    if (result.isErr()) {
+      expect(result.error).toBeInstanceOf(ApiError);
+      expect(JSON.stringify(result.error)).not.toContain('secret-token');
+      expect(JSON.stringify(result.error)).not.toContain('secret-password');
+      expect(JSON.stringify(result.error)).not.toContain('35.1');
+    }
     expect(logSpy).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
-    expect(JSON.stringify(error)).not.toContain('secret-token');
-    expect(JSON.stringify(error)).not.toContain('secret-password');
-    expect(JSON.stringify(error)).not.toContain('35.1');
   } finally {
     logSpy.mockRestore();
     errorSpy.mockRestore();
   }
 });
 
-test('URL 未設定・通信失敗・不正レスポンスを ApiError として返す', async () => {
+test('URL 未設定・通信失敗・不正レスポンスを Err(ApiError) として返す', async () => {
   const unconfiguredClient = new ApiClient({
     serverUrl: '',
     fetchImpl: jest.fn(),
   });
-  const missingUrlError = await unconfiguredClient
-    .request({ method: 'GET', path: '/me' })
-    .catch((error: unknown) => error);
-  expect(missingUrlError).toBeInstanceOf(ApiError);
-  expect(missingUrlError).toMatchObject({
-    status: 0,
-    code: 'server_url_missing',
+  const missingUrlResult = await unconfiguredClient.request({
+    method: 'GET',
+    path: '/me',
   });
+  expect(missingUrlResult.isErr()).toBe(true);
+  if (missingUrlResult.isErr()) {
+    expect(missingUrlResult.error).toBeInstanceOf(ApiError);
+    expect(missingUrlResult.error).toMatchObject({
+      status: 0,
+      code: 'server_url_missing',
+    });
+  }
 
   const networkFailClient = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
     fetchImpl: jest.fn().mockRejectedValueOnce(new TypeError('Failed')),
   });
-  const networkError = await networkFailClient
-    .request({ method: 'GET', path: '/me' })
-    .catch((error: unknown) => error);
-  expect(networkError).toBeInstanceOf(ApiError);
-  expect(networkError).toMatchObject({
-    status: 0,
-    code: 'network_error',
+  const networkResult = await networkFailClient.request({
+    method: 'GET',
+    path: '/me',
   });
+  expect(networkResult.isErr()).toBe(true);
+  if (networkResult.isErr()) {
+    expect(networkResult.error).toBeInstanceOf(ApiError);
+    expect(networkResult.error).toMatchObject({
+      status: 0,
+      code: 'network_error',
+    });
+  }
 
   const invalidJsonClient = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
@@ -256,12 +288,63 @@ test('URL 未設定・通信失敗・不正レスポンスを ApiError として
       }),
     ),
   });
-  const invalidJsonError = await invalidJsonClient
-    .request({ method: 'GET', path: '/me' })
-    .catch((error: unknown) => error);
-  expect(invalidJsonError).toBeInstanceOf(ApiError);
-  expect(invalidJsonError).toMatchObject({
-    status: 200,
-    code: 'invalid_response',
+  const invalidJsonResult = await invalidJsonClient.request({
+    method: 'GET',
+    path: '/me',
   });
+  expect(invalidJsonResult.isErr()).toBe(true);
+  if (invalidJsonResult.isErr()) {
+    expect(invalidJsonResult.error).toBeInstanceOf(ApiError);
+    expect(invalidJsonResult.error).toMatchObject({
+      status: 200,
+      code: 'invalid_response',
+    });
+  }
+});
+
+test('interceptors でリクエストヘッダー加工やエラー時の再試行を差し込める', async () => {
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'unauthorized', message: '401' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+  const client = new ApiClient({
+    serverUrl: 'http://127.0.0.1:8000',
+    fetchImpl: fetchMock,
+    interceptors: [
+      (options, next) =>
+        next({
+          ...options,
+          headers: { ...options.headers, 'X-Attempt': '1' },
+        }).orElse((error) =>
+          error.status === 401
+            ? next({
+                ...options,
+                headers: { ...options.headers, 'X-Attempt': '2' },
+              })
+            : next(options),
+        ),
+    ],
+  });
+
+  const result = await client.request<{ ok: boolean }>({
+    method: 'GET',
+    path: '/me',
+  });
+  expect(result.isOk()).toBe(true);
+  if (result.isOk()) {
+    expect(result.value).toEqual({ ok: true });
+  }
+  expect(fetchMock.mock.calls[0][1].headers['X-Attempt']).toBe('1');
+  expect(fetchMock.mock.calls[1][1].headers['X-Attempt']).toBe('2');
 });
