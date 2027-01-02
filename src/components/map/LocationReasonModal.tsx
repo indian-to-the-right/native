@@ -1,5 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { colors, fontSize, radius, spacing } from '@/theme';
+
 type LocationReasonModalProps = {
   visible: boolean;
   onCancel: () => void;
@@ -54,55 +56,55 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',
-    padding: 24,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    padding: spacing.xxl,
+    backgroundColor: colors.modalOverlay,
   },
   modalCard: {
-    gap: 12,
-    padding: 20,
-    borderRadius: 14,
-    backgroundColor: '#ffffff',
+    gap: spacing.md,
+    padding: spacing.xl,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: fontSize.md,
     fontWeight: '700',
-    color: '#0f172a',
+    color: colors.text,
   },
   modalBody: {
-    fontSize: 15,
-    color: '#475569',
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
   },
   modalActions: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 4,
+    gap: spacing.md,
+    marginTop: spacing.xs,
   },
   cancelButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
+    borderColor: colors.secondaryButtonBorder,
+    backgroundColor: colors.secondaryButtonBackground,
   },
   cancelLabel: {
-    fontSize: 15,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#0f172a',
+    color: colors.secondaryButtonText,
   },
   confirmButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
-    borderRadius: 10,
-    backgroundColor: '#0f172a',
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryButtonBackground,
   },
   confirmLabel: {
-    fontSize: 15,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#ffffff',
+    color: colors.primaryButtonText,
   },
 });

@@ -158,7 +158,7 @@ export default function RegisterScreen() {
         accessibilityLabel="登録する"
       >
         {isSubmitting ? (
-          <ActivityIndicator color={colors.surface} />
+          <ActivityIndicator color={colors.primaryButtonText} />
         ) : (
           <Text style={styles.buttonLabel}>登録</Text>
         )}
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   },
   input: {
     paddingVertical: spacing.md,
-    paddingHorizontal: 14,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderStrong,
@@ -191,12 +191,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 48,
     borderRadius: radius.md,
-    backgroundColor: colors.text,
+    backgroundColor: colors.primaryButtonBackground,
   },
   buttonLabel: {
     fontSize: fontSize.base,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.primaryButtonText,
   },
   link: {
     fontSize: fontSize.sm,

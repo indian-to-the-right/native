@@ -141,7 +141,7 @@ export default function DeleteAccountScreen({
             accessibilityLabel="退会を確定する"
           >
             {isDeletingAccount ? (
-              <ActivityIndicator color={colors.surface} />
+              <ActivityIndicator color={colors.dangerButtonText} />
             ) : (
               <Text style={styles.deleteLabel}>退会する</Text>
             )}
@@ -196,12 +196,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 48,
     borderRadius: radius.md,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.dangerButtonBackground,
   },
   deleteLabel: {
     fontSize: fontSize.base,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.dangerButtonText,
   },
   cancelButton: {
     alignItems: 'center',
@@ -209,12 +209,12 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    borderColor: colors.secondaryButtonBorder,
+    backgroundColor: colors.secondaryButtonBackground,
   },
   cancelLabel: {
     fontSize: fontSize.base,
     fontWeight: '600',
-    color: colors.text,
+    color: colors.secondaryButtonText,
   },
 });

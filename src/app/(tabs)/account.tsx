@@ -333,7 +333,7 @@ export default function AccountScreen({
                 accessibilityLabel="表示名を保存する"
               >
                 {isSavingDisplayName ? (
-                  <ActivityIndicator color={colors.surface} />
+                  <ActivityIndicator color={colors.primaryButtonText} />
                 ) : (
                   <Text style={styles.saveLabel}>保存</Text>
                 )}
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   },
   input: {
     paddingVertical: spacing.md,
-    paddingHorizontal: 14,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderStrong,
@@ -416,10 +416,10 @@ const styles = StyleSheet.create({
   },
   chevron: {
     fontSize: 20,
-    color: colors.textDisabled,
+    color: colors.textSubtle,
   },
   link: {
-    paddingVertical: 14,
+    paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
@@ -438,12 +438,12 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',
-    padding: spacing.xl,
+    padding: spacing.xxl,
     backgroundColor: colors.modalOverlay,
   },
   modalCard: {
     gap: spacing.md,
-    padding: 20,
+    padding: spacing.xl,
     borderRadius: radius.xl,
     backgroundColor: colors.surface,
   },
@@ -464,13 +464,13 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    borderColor: colors.secondaryButtonBorder,
+    backgroundColor: colors.secondaryButtonBackground,
   },
   cancelLabel: {
     fontSize: fontSize.sm,
     fontWeight: '600',
-    color: colors.text,
+    color: colors.secondaryButtonText,
   },
   saveButton: {
     flex: 1,
@@ -478,11 +478,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 44,
     borderRadius: radius.md,
-    backgroundColor: colors.text,
+    backgroundColor: colors.primaryButtonBackground,
   },
   saveLabel: {
     fontSize: fontSize.sm,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.primaryButtonText,
   },
 });

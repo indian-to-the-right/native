@@ -18,6 +18,6 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     gap: spacing.lg,
-    padding: spacing.xl,
+    padding: spacing.xxl,
   },
 });
