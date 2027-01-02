@@ -1,3 +1,23 @@
-Issueを立てるときは`.github/ISSUE_TEMPLATE/task.md`に沿うこと
-PRを立てるときは`.github/pull_request_template.md`に沿うこと
-設計上の判断を記録するときは`.agents/skills/adr/SKILL.md`に沿うこと
+## 運用・記録
+- Issue は `.github/ISSUE_TEMPLATE/task.md`、PR は `.github/pull_request_template.md` に沿う。
+- 設計上の判断を記録するときは `.agents/skills/adr/SKILL.md` に沿う。
+- Issue の完了条件（対象 OS の動作確認を含む）を満たしてから完了にする。未確認項目がある場合は PR に明記し、完了扱いにしない。
+
+## 設計・リファクタリング
+- テストや責務境界の明確化のためでない、1箇所呼び出しの細切れ分割はやらない。
+- 1〜2回程度の重複は許容し、行数や見た目だけのためのリファクタはやらない。
+- 同じ処理が3回目に出たとき、変更箇所が書きづらく回避策を足しそうなとき、バグの根本原因・性能ボトルネックになっているときにリファクタする。
+
+## 状態管理・エラー処理（XState v5 / neverthrow）
+- 同じ状態は1箇所を正本とし、React state・XState context・サーバーキャッシュ間で二重管理しない。
+- XState は v5 の `setup` API を使い、複雑な状態遷移や非同期ライフサイクルに限定する（単純なローカルUI状態は `useState` を使う）。
+- 省略可能な入力は `undefined` に統一する。
+- 想定内の失敗は `neverthrow` の `Result` / `ResultAsync` で返し、エラー型は `null` や `boolean` に潰さず判別可能ユニオン型にする（想定外のバグは `throw` のままにする）。
+- XState の `fromPromise` が `Result` を返す場合は `onDone` で `isOk()` / `isErr()` を分岐し、`onError` は想定外例外専用にする。
+
+## UI・コピー
+- 見た目は生の値ではなく役割トークン（`src/theme/tokens.ts` 等）で指定し、アクセシビリティ基準（コントラスト・タップ領域・ラベル）を満たす。
+- 見出しの言い換えになるサブタイトルや、見出し上の装飾ラベルを書かない。
+- 画面を見れば分かる操作説明を書かない。
+- 入力欄のヘルパーテキストは「エラー時」または「ユーザーが推測できない制約があるとき」だけ出す。
+- ボタンラベルは動詞で簡潔にし、「あなたの〜」などの不要な所有格を削る。
