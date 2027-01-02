@@ -17,15 +17,16 @@ test('送信失敗後の同じ内容の再送では同じ Idempotency-Key を使
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
     fetchImpl: fetchMock,
   });
   const input = { started_at: '2026-09-12T09:00:00+09:00' };
 
-  await expect(client.startRide(input)).rejects.toMatchObject({
-    code: 'network_error',
-  });
-  await client.startRide(input);
+  const first = await client.startRide(input);
+  expect(first.isErr()).toBe(true);
+  if (first.isErr()) {
+    expect(first.error).toMatchObject({ reason: 'network' });
+  }
+  expect((await client.startRide(input)).isOk()).toBe(true);
 
   const firstKey = fetchMock.mock.calls[0][1].headers['Idempotency-Key'];
   const secondKey = fetchMock.mock.calls[1][1].headers['Idempotency-Key'];
@@ -64,18 +65,33 @@ test('内容が違う再送と成功後の操作では別の Idempotency-Key を
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
     fetchImpl: fetchMock,
   });
 
-  await expect(
-    client.startRide({ started_at: '2026-09-12T09:00:00+09:00' }),
-  ).rejects.toMatchObject({ code: 'network_error' });
-  await expect(
-    client.startRide({ started_at: '2026-09-12T10:00:00+09:00' }),
-  ).rejects.toMatchObject({ code: 'network_error' });
-  await client.startRide({ started_at: '2026-09-12T09:00:00+09:00' });
-  await client.startRide({ started_at: '2026-09-12T09:00:00+09:00' });
+  const first = await client.startRide({
+    started_at: '2026-09-12T09:00:00+09:00',
+  });
+  expect(first.isErr()).toBe(true);
+  if (first.isErr()) {
+    expect(first.error).toMatchObject({ reason: 'network' });
+  }
+  const second = await client.startRide({
+    started_at: '2026-09-12T10:00:00+09:00',
+  });
+  expect(second.isErr()).toBe(true);
+  if (second.isErr()) {
+    expect(second.error).toMatchObject({ reason: 'network' });
+  }
+  expect(
+    (
+      await client.startRide({ started_at: '2026-09-12T09:00:00+09:00' })
+    ).isOk(),
+  ).toBe(true);
+  expect(
+    (
+      await client.startRide({ started_at: '2026-09-12T09:00:00+09:00' })
+    ).isOk(),
+  ).toBe(true);
 
   const keys = fetchMock.mock.calls.map(
     (call) => call[1].headers['Idempotency-Key'],
@@ -97,15 +113,16 @@ test('createPost でも失敗後の同じ内容の再送で同じ Idempotency-Ke
     );
   const client = new ApiClient({
     serverUrl: 'http://127.0.0.1:8000',
-    getAccessToken: () => 'token-123',
     fetchImpl: fetchMock,
   });
   const input = { text: '海沿いを走ってきました。' };
 
-  await expect(client.createPost(input)).rejects.toMatchObject({
-    code: 'network_error',
-  });
-  await client.createPost(input);
+  const first = await client.createPost(input);
+  expect(first.isErr()).toBe(true);
+  if (first.isErr()) {
+    expect(first.error).toMatchObject({ reason: 'network' });
+  }
+  expect((await client.createPost(input)).isOk()).toBe(true);
 
   const firstKey = fetchMock.mock.calls[0][1].headers['Idempotency-Key'];
   const secondKey = fetchMock.mock.calls[1][1].headers['Idempotency-Key'];

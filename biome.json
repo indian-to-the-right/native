@@ -34,7 +34,27 @@
     "rules": {
       "preset": "recommended",
       "nursery": {
-        "noUnsafeTypeAssertion": "error"
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "noUnsafeTypeAssertion": "error",
+        "useExhaustiveSwitchCases": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "xstate": {
+                "importNames": ["createMachine"],
+                "message": "XState v5 は setup API を使ってください。"
+              }
+            }
+          }
+        },
+        "useThrowOnlyError": "error"
+      },
+      "suspicious": {
+        "noImportCycles": "error"
       }
     }
   }
