@@ -12,18 +12,15 @@ import {
   type AccountService,
   accountService as defaultAccountService,
 } from '@/account';
-import { ApiError } from '@/api/errors';
+import type { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { ScreenBody } from '@/components/ScreenBody';
 
-function formatDeleteAccountError(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.retryAfterSeconds) {
-      return `${error.retryAfterSeconds}秒後に再度お試しください。`;
-    }
-    return error.message;
+function formatDeleteAccountError(error: ApiError): string {
+  if (error.reason === 'http' && error.retryAfterSeconds) {
+    return `${error.retryAfterSeconds}秒後に再度お試しください。`;
   }
-  return '退会に失敗しました。';
+  return error.message;
 }
 
 type DeleteAccountScreenProps = {
@@ -37,7 +34,10 @@ export default function DeleteAccountScreen({
   const router = useRouter();
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isDeleteCompleted, setIsDeleteCompleted] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
+  const [localCleanupNotice, setLocalCleanupNotice] = useState<
+    string | undefined
+  >(undefined);
   const deleteInFlightRef = useRef(false);
 
   async function handleDeleteAccount() {
@@ -45,18 +45,25 @@ export default function DeleteAccountScreen({
       return;
     }
     deleteInFlightRef.current = true;
-    setDeleteError(null);
+    setDeleteError(undefined);
+    setLocalCleanupNotice(undefined);
     setIsDeletingAccount(true);
-    try {
-      await accountService.deleteMyAccount();
-      setIsDeleteCompleted(true);
-      router.dismissTo('/account');
-    } catch (caughtError) {
-      setDeleteError(formatDeleteAccountError(caughtError));
-    } finally {
-      deleteInFlightRef.current = false;
-      setIsDeletingAccount(false);
+    const result = await accountService.deleteMyAccount();
+    deleteInFlightRef.current = false;
+    setIsDeletingAccount(false);
+
+    if (result.isErr()) {
+      setDeleteError(formatDeleteAccountError(result.error));
+      return;
     }
+    setIsDeleteCompleted(true);
+    if (result.value.status === 'deletedWithLocalCleanupError') {
+      setLocalCleanupNotice(
+        '退会は完了しましたが、端末のログイン情報の削除に失敗しました。',
+      );
+      return;
+    }
+    router.dismissTo('/account');
   }
 
   function handleCancelDelete() {
@@ -70,7 +77,25 @@ export default function DeleteAccountScreen({
   return (
     <ScreenBody>
       {status === 'loading' ? <ActivityIndicator /> : null}
-      {status === 'signedOut' && !isDeletingAccount && !isDeleteCompleted ? (
+      {localCleanupNotice ? (
+        <View style={styles.section}>
+          <Text
+            testID="delete-account-local-cleanup-error"
+            style={styles.error}
+          >
+            {localCleanupNotice}
+          </Text>
+          <Link href="/account" asChild>
+            <Pressable style={styles.cancelButton} accessibilityRole="link">
+              <Text style={styles.cancelLabel}>アカウント画面へ戻る</Text>
+            </Pressable>
+          </Link>
+        </View>
+      ) : null}
+      {status === 'signedOut' &&
+      !isDeletingAccount &&
+      !isDeleteCompleted &&
+      !localCleanupNotice ? (
         <View style={styles.section}>
           <Text style={styles.description}>
             退会できるアカウントがありません。
@@ -82,7 +107,9 @@ export default function DeleteAccountScreen({
           </Link>
         </View>
       ) : null}
-      {status === 'signedOut' && (isDeletingAccount || isDeleteCompleted) ? (
+      {status === 'signedOut' &&
+      (isDeletingAccount || isDeleteCompleted) &&
+      !localCleanupNotice ? (
         <ActivityIndicator />
       ) : null}
       {status === 'signedIn' ? (

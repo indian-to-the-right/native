@@ -1,6 +1,7 @@
 export { accountService } from './instance';
 export {
-  AccountService,
   type AccountApi,
+  AccountService,
   type AccountSession,
+  type DeleteAccountOutcome,
 } from './service';

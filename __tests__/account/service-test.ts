@@ -1,10 +1,9 @@
+import { AccountService } from '@/account/service';
 import { ApiClient, type FetchInit } from '@/api/client';
-import { ApiError } from '@/api/errors';
 import type { Account, Session } from '@/api/generated/types';
-import { AuthorizedApiClient } from '@/auth/authorized-client';
+import { createAuthorizedApiClient } from '@/auth/authorized-client';
 import { AuthSession } from '@/auth/session';
 import type { AuthStorage, StoredSession } from '@/auth/storage';
-import { AccountService } from '@/account/service';
 
 const serverUrl = 'http://127.0.0.1:8000';
 const account: Account = {
@@ -16,6 +15,7 @@ const account: Account = {
 
 class InMemoryAuthStorage implements AuthStorage {
   session: StoredSession | null;
+  clearError: Error | undefined;
 
   constructor(initial: StoredSession | null = null) {
     this.session = initial;
@@ -30,6 +30,9 @@ class InMemoryAuthStorage implements AuthStorage {
   }
 
   async clear(): Promise<void> {
+    if (this.clearError) {
+      throw this.clearError;
+    }
     this.session = null;
   }
 }
@@ -62,14 +65,10 @@ async function createSignedInAccountService(
     email: 'umi@example.com',
     password: 'example-only-password', // gitleaks:allow
   });
-  const mainClient = new ApiClient({
+  const authorizedClient = createAuthorizedApiClient(session, {
     serverUrl,
     fetchImpl: fetchMock,
-    getAccessToken: () => session.getAccessToken(),
   });
-  const authorizedClient = new AuthorizedApiClient(mainClient, () =>
-    session.refreshAccessToken(),
-  );
   const accountService = new AccountService(authorizedClient, session);
   return { storage, session, accountService };
 }
@@ -95,7 +94,7 @@ test('本人情報を取得して表示名を変更する', async () => {
 
   const loaded = await accountService.getMyAccount();
 
-  expect(loaded).toEqual(account);
+  expect(loaded.isOk() && loaded.value).toEqual(account);
   const getCall = fetchMock.mock.calls.find(
     (call) => call[0].endsWith('/v1/me') && call[1].method === 'GET',
   );
@@ -105,7 +104,7 @@ test('本人情報を取得して表示名を変更する', async () => {
     display_name: 'うみライダー',
   });
 
-  expect(changed).toEqual(updatedAccount);
+  expect(changed.isOk() && changed.value).toEqual(updatedAccount);
   const patchCall = fetchMock.mock.calls.find(
     (call) => call[0].endsWith('/v1/me') && call[1].method === 'PATCH',
   );
@@ -135,8 +134,9 @@ test('退会に成功したら端末の認証情報を消して未ログイン�
   const { storage, session, accountService } =
     await createSignedInAccountService(fetchMock);
 
-  await accountService.deleteMyAccount();
+  const result = await accountService.deleteMyAccount();
 
+  expect(result.isOk() && result.value).toEqual({ status: 'deleted' });
   const deleteCall = fetchMock.mock.calls.find(
     (call) => call[0].endsWith('/v1/me') && call[1].method === 'DELETE',
   );
@@ -145,6 +145,38 @@ test('退会に成功したら端末の認証情報を消して未ログイン�
     fetchMock.mock.calls.some((call) => call[0].endsWith('/v1/auth/logout')),
   ).toBe(false);
   expect(storage.session).toBeNull();
+  expect(session.getSnapshot()).toEqual({ status: 'signedOut', account: null });
+  expect(session.getAccessToken()).toBeNull();
+});
+
+test('サーバー側の退会後に SecureStore の削除に失敗しても退会済みとして結果を分けて返す', async () => {
+  const fetchMock = jest
+    .fn<Promise<Response>, [string, FetchInit]>()
+    .mockImplementation(async (url, init) => {
+      if (url.endsWith('/v1/auth/login')) {
+        return createJsonResponse(200, createSessionResponseBody());
+      }
+      if (url.endsWith('/v1/me') && init.method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`unexpected request: ${init.method} ${url}`);
+    });
+  const { storage, session, accountService } =
+    await createSignedInAccountService(fetchMock);
+  storage.clearError = new Error('keychain unavailable');
+
+  const result = await accountService.deleteMyAccount();
+
+  expect(result.isOk()).toBe(true);
+  if (result.isOk()) {
+    expect(result.value).toEqual({
+      status: 'deletedWithLocalCleanupError',
+      error: {
+        reason: 'storageClearFailed',
+        cause: storage.clearError,
+      },
+    });
+  }
   expect(session.getSnapshot()).toEqual({ status: 'signedOut', account: null });
   expect(session.getAccessToken()).toBeNull();
 });
@@ -167,9 +199,11 @@ test('退会に失敗したら認証情報とログイン状態を残す', async
   const { storage, session, accountService } =
     await createSignedInAccountService(fetchMock);
 
-  await expect(accountService.deleteMyAccount()).rejects.toBeInstanceOf(
-    ApiError,
-  );
+  const result = await accountService.deleteMyAccount();
+  expect(result.isErr()).toBe(true);
+  if (result.isErr()) {
+    expect(result.error).toMatchObject({ reason: 'http', status: 500 });
+  }
 
   expect(storage.session).toEqual({ refreshToken: 'refresh-1' });
   expect(session.getSnapshot()).toEqual({

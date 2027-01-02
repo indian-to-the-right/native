@@ -16,8 +16,7 @@ import {
   type AccountService,
   accountService as defaultAccountService,
 } from '@/account';
-import { ApiError } from '@/api/errors';
-import type { Account } from '@/api/generated/types';
+import type { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { validateDisplayName } from '@/auth/validation';
 import { ScreenBody } from '@/components/ScreenBody';
@@ -27,14 +26,11 @@ type DisplayNameErrors = {
   form?: string;
 };
 
-function formatAccountError(error: unknown, fallbackMessage: string): string {
-  if (error instanceof ApiError) {
-    if (error.retryAfterSeconds) {
-      return `${error.retryAfterSeconds}秒後に再度お試しください。`;
-    }
-    return error.message;
+function formatApiError(error: ApiError): string {
+  if (error.reason === 'http' && error.retryAfterSeconds) {
+    return `${error.retryAfterSeconds}秒後に再度お試しください。`;
   }
-  return fallbackMessage;
+  return error.message;
 }
 
 type AccountScreenProps = {
@@ -44,13 +40,15 @@ type AccountScreenProps = {
 export default function AccountScreen({
   accountService = defaultAccountService,
 }: AccountScreenProps = {}) {
-  const { status, logout } = useAuth();
-  const [account, setAccount] = useState<Account | null>(null);
+  const { status, account, logout } = useAuth();
   const [displayName, setDisplayName] = useState('');
   const [displayNameErrors, setDisplayNameErrors] = useState<DisplayNameErrors>(
     {},
   );
-  const [accountLoadError, setAccountLoadError] = useState<string | null>(null);
+  const [accountLoadError, setAccountLoadError] = useState<string | undefined>(
+    undefined,
+  );
+  const [logoutError, setLogoutError] = useState<string | undefined>(undefined);
   const [isLoadingAccount, setIsLoadingAccount] = useState(false);
   const [isEditingDisplayName, setIsEditingDisplayName] = useState(false);
   const [isSavingDisplayName, setIsSavingDisplayName] = useState(false);
@@ -65,38 +63,26 @@ export default function AccountScreen({
     const request = accountRequestId.current + 1;
     accountRequestId.current = request;
     setIsLoadingAccount(true);
-    setAccountLoadError(null);
+    setAccountLoadError(undefined);
     setDisplayNameErrors({});
-    try {
-      const loadedAccount = await accountService.getMyAccount();
-      if (accountRequestId.current !== request) {
-        return;
-      }
-      setAccount(loadedAccount);
-      setDisplayName(loadedAccount.display_name);
-    } catch (error) {
-      if (accountRequestId.current !== request) {
-        return;
-      }
-      setAccount(null);
-      setDisplayName('');
-      setAccountLoadError(
-        formatAccountError(error, '本人情報の読み込みに失敗しました。'),
-      );
-    } finally {
-      if (accountRequestId.current === request) {
-        setIsLoadingAccount(false);
-      }
+    const result = await accountService.getMyAccount();
+    if (accountRequestId.current !== request) {
+      return;
     }
+    setIsLoadingAccount(false);
+    if (result.isOk()) {
+      setDisplayName(result.value.display_name);
+      return;
+    }
+    setAccountLoadError(formatApiError(result.error));
   }, [accountService]);
 
   useEffect(() => {
     if (status !== 'signedIn') {
       accountRequestId.current += 1;
-      setAccount(null);
       setDisplayName('');
       setDisplayNameErrors({});
-      setAccountLoadError(null);
+      setAccountLoadError(undefined);
       setIsLoadingAccount(false);
       setIsEditingDisplayName(false);
       setIsSavingDisplayName(false);
@@ -145,65 +131,64 @@ export default function AccountScreen({
     setIsSavingDisplayName(true);
     const request = accountRequestId.current + 1;
     accountRequestId.current = request;
-    try {
-      const updatedAccount = await accountService.updateMyAccount({
-        display_name: displayName.trim(),
-      });
-      if (
-        accountRequestId.current !== request ||
-        authStatusRef.current !== 'signedIn'
-      ) {
-        return;
-      }
-      setAccount(updatedAccount);
-      setDisplayName(updatedAccount.display_name);
-      setIsEditingDisplayName(false);
-    } catch (error) {
-      if (accountRequestId.current !== request) {
-        return;
-      }
-      if (error instanceof ApiError) {
-        const nextErrors: DisplayNameErrors = {};
-        for (const issue of error.issues ?? []) {
-          if (issue.field === 'display_name') {
-            nextErrors.display_name = issue.message;
-          } else if (!nextErrors.form) {
-            nextErrors.form = issue.message;
-          }
-        }
-        if (!nextErrors.display_name && !nextErrors.form) {
-          nextErrors.form = formatAccountError(
-            error,
-            '表示名の保存に失敗しました。',
-          );
-        }
-        setDisplayNameErrors(nextErrors);
-      } else {
-        setDisplayNameErrors({ form: '表示名の保存に失敗しました。' });
-      }
-    } finally {
-      displayNameSavingRef.current = false;
-      setIsSavingDisplayName(false);
+    const result = await accountService.updateMyAccount({
+      display_name: displayName.trim(),
+    });
+    displayNameSavingRef.current = false;
+    setIsSavingDisplayName(false);
+    if (
+      accountRequestId.current !== request ||
+      authStatusRef.current !== 'signedIn'
+    ) {
+      return;
     }
+    if (result.isOk()) {
+      setDisplayName(result.value.display_name);
+      setIsEditingDisplayName(false);
+      return;
+    }
+    const error = result.error;
+    if (error.reason === 'http') {
+      const nextErrors: DisplayNameErrors = {};
+      for (const issue of error.issues ?? []) {
+        if (issue.field === 'display_name') {
+          nextErrors.display_name = issue.message;
+        } else if (!nextErrors.form) {
+          nextErrors.form = issue.message;
+        }
+      }
+      if (!nextErrors.display_name && !nextErrors.form) {
+        nextErrors.form = formatApiError(error);
+      }
+      setDisplayNameErrors(nextErrors);
+      return;
+    }
+    setDisplayNameErrors({ form: error.message });
   }
 
   async function handleLogout() {
     if (logoutInFlightRef.current) {
       return;
     }
+    setLogoutError(undefined);
     logoutInFlightRef.current = true;
     setIsLoggingOut(true);
-    try {
-      await logout();
-    } finally {
-      logoutInFlightRef.current = false;
-      setIsLoggingOut(false);
+    const result = await logout();
+    logoutInFlightRef.current = false;
+    setIsLoggingOut(false);
+    if (result.isErr()) {
+      setLogoutError(
+        result.error.reason === 'logoutIncomplete'
+          ? 'ログアウトを完了できませんでした。通信環境を確認して再度お試しください。'
+          : '端末のログイン情報の削除に失敗しました。',
+      );
     }
   }
 
   return (
     <ScreenBody>
       {status === 'loading' ? <ActivityIndicator /> : null}
+      {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
       {status === 'signedOut' ? (
         <View style={styles.section}>
           <Text testID="account-signed-out" style={styles.description}>
@@ -241,64 +226,62 @@ export default function AccountScreen({
             </>
           ) : null}
           {account ? (
-            <>
-              <View style={styles.accountCard}>
-                <Pressable
-                  testID="account-display-name"
-                  onPress={openDisplayNameDialog}
-                  accessibilityRole="button"
-                  accessibilityLabel="表示名を変更"
-                  style={styles.nameRow}
-                >
-                  <Text testID="account-display-name-text" style={styles.name}>
-                    {account.display_name}
-                  </Text>
-                  <Text style={styles.editIcon}>✎</Text>
-                </Pressable>
-                <Text testID="account-handle" style={styles.description}>
-                  @{account.handle}
+            <View style={styles.accountCard}>
+              <Pressable
+                testID="account-display-name"
+                onPress={openDisplayNameDialog}
+                accessibilityRole="button"
+                accessibilityLabel="表示名を変更"
+                style={styles.nameRow}
+              >
+                <Text testID="account-display-name-text" style={styles.name}>
+                  {account.display_name}
                 </Text>
-                <Text testID="account-email" style={styles.description}>
-                  {account.email}
-                </Text>
-              </View>
-              <View style={styles.menu}>
-                <Link href="/friends" asChild>
-                  <Pressable
-                    testID="account-friends-link"
-                    style={styles.row}
-                    accessibilityRole="link"
-                  >
-                    <Text style={styles.rowLabel}>友だち管理</Text>
-                    <Text style={styles.chevron}>›</Text>
-                  </Pressable>
-                </Link>
-              </View>
-              <View style={styles.menu}>
-                <Pressable
-                  testID="account-logout"
-                  style={styles.row}
-                  onPress={handleLogout}
-                  disabled={isLoggingOut}
-                  accessibilityRole="button"
-                  accessibilityLabel="ログアウトする"
-                >
-                  <Text style={styles.rowLabel}>ログアウト</Text>
-                  {isLoggingOut ? <ActivityIndicator color="#0f172a" /> : null}
-                </Pressable>
-                <Link href="/delete-account" asChild>
-                  <Pressable
-                    testID="account-delete-link"
-                    style={StyleSheet.flatten([styles.row, styles.rowLast])}
-                    accessibilityRole="link"
-                    accessibilityLabel="退会する"
-                  >
-                    <Text style={styles.dangerLabel}>退会する</Text>
-                  </Pressable>
-                </Link>
-              </View>
-            </>
+                <Text style={styles.editIcon}>✎</Text>
+              </Pressable>
+              <Text testID="account-handle" style={styles.description}>
+                @{account.handle}
+              </Text>
+              <Text testID="account-email" style={styles.description}>
+                {account.email}
+              </Text>
+            </View>
           ) : null}
+          <View style={styles.menu}>
+            <Link href="/friends" asChild>
+              <Pressable
+                testID="account-friends-link"
+                style={StyleSheet.flatten([styles.row, styles.rowLast])}
+                accessibilityRole="link"
+              >
+                <Text style={styles.rowLabel}>友だち管理</Text>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
+            </Link>
+          </View>
+          <View style={styles.menu}>
+            <Pressable
+              testID="account-logout"
+              style={styles.row}
+              onPress={handleLogout}
+              disabled={isLoggingOut}
+              accessibilityRole="button"
+              accessibilityLabel="ログアウトする"
+            >
+              <Text style={styles.rowLabel}>ログアウト</Text>
+              {isLoggingOut ? <ActivityIndicator color="#0f172a" /> : null}
+            </Pressable>
+            <Link href="/delete-account" asChild>
+              <Pressable
+                testID="account-delete-link"
+                style={StyleSheet.flatten([styles.row, styles.rowLast])}
+                accessibilityRole="link"
+                accessibilityLabel="退会する"
+              >
+                <Text style={styles.dangerLabel}>退会する</Text>
+              </Pressable>
+            </Link>
+          </View>
         </View>
       ) : null}
       <Modal

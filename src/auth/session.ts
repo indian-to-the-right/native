@@ -120,6 +120,20 @@ export class AuthSession {
       .andThen((session) => this.activateSession(session));
   }
 
+  async logout(): Promise<
+    Result<void, StorageClearFailedError | LogoutIncompleteError>
+  > {
+    const sessionBeforeLogout = this.actor.getSnapshot().context.session;
+    const refreshToken = sessionBeforeLogout?.refreshToken;
+
+    const clearResult = await ResultAsync.fromPromise(
+      this.runStorageTask(async () => {
+        await this.storage.clear();
+        this.actor.send({ type: 'SIGNED_OUT' });
+      }),
+      (cause) => cause,
+    );
+
     if (clearResult.isOk()) {
       if (refreshToken) {
         await this.authApi.requestNoContent({
@@ -169,8 +183,11 @@ export class AuthSession {
   clearLocalSession(): ResultAsync<void, StorageClearFailedError> {
     return ResultAsync.fromPromise(
       this.runStorageTask(async () => {
-        await this.storage.clear();
-        this.actor.send({ type: 'SIGNED_OUT' });
+        try {
+          await this.storage.clear();
+        } finally {
+          this.actor.send({ type: 'SIGNED_OUT' });
+        }
       }),
       (cause): StorageClearFailedError => ({
         reason: 'storageClearFailed',

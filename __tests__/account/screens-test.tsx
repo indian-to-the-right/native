@@ -5,7 +5,7 @@ import { AccountService } from '@/account/service';
 import { ApiClient, type FetchInit } from '@/api/client';
 import type { Account, Session } from '@/api/generated/types';
 import { AuthProvider } from '@/auth/AuthProvider';
-import { AuthorizedApiClient } from '@/auth/authorized-client';
+import { createAuthorizedApiClient } from '@/auth/authorized-client';
 import { AuthSession } from '@/auth/session';
 import type { AuthStorage, StoredSession } from '@/auth/storage';
 
@@ -22,6 +22,7 @@ const account: Account = {
 
 class InMemoryAuthStorage implements AuthStorage {
   session: StoredSession | null;
+  clearError: Error | undefined;
 
   constructor(initial: StoredSession | null = null) {
     this.session = initial;
@@ -36,6 +37,9 @@ class InMemoryAuthStorage implements AuthStorage {
   }
 
   async clear(): Promise<void> {
+    if (this.clearError) {
+      throw this.clearError;
+    }
     this.session = null;
   }
 }
@@ -78,14 +82,10 @@ async function createSignedInAccountTestContext(
   const authApi = new ApiClient({ serverUrl, fetchImpl: fetchMock });
   const session = new AuthSession(storage, authApi);
   await session.restore();
-  const mainClient = new ApiClient({
+  const authorizedClient = createAuthorizedApiClient(session, {
     serverUrl,
     fetchImpl: fetchMock,
-    getAccessToken: () => session.getAccessToken(),
   });
-  const authorizedClient = new AuthorizedApiClient(mainClient, () =>
-    session.refreshAccessToken(),
-  );
   const accountService = new AccountService(authorizedClient, session);
   return { fetchMock, storage, session, accountService };
 }
@@ -164,6 +164,27 @@ test('本人情報を表示し、表示名を変更すると再表示される',
   expect(screen.queryByTestId('account-display-name-dialog')).toBeNull();
   expect(storage.session).toEqual({ refreshToken: 'refresh-1' });
   expect(session.getSnapshot().account?.display_name).toBe('うみライダー');
+});
+
+test('GET /me が失敗してもログイン済みであればログアウトボタンを表示してログアウトできる', async () => {
+  const { accountService, session, storage } =
+    await createSignedInAccountTestContext((url, init) => {
+      if (url.endsWith('/v1/me') && init.method === 'GET') {
+        throw new Error('network down');
+      }
+      if (url.endsWith('/v1/auth/logout')) {
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`unexpected request: ${init.method} ${url}`);
+    });
+  await renderAccountRouter(accountService, session);
+
+  expect(await screen.findByTestId('account-load-error')).toBeTruthy();
+  expect(screen.getByTestId('account-logout')).toBeTruthy();
+
+  await fireEvent.press(screen.getByTestId('account-logout'));
+  expect(await screen.findByTestId('account-signed-out')).toBeTruthy();
+  expect(storage.session).toBeNull();
 });
 
 test('表示名の空白だけや40文字超は保存しない', async () => {
@@ -281,6 +302,36 @@ test('退会通信に失敗したら完了扱いにせず本人情報を残す',
   await fireEvent.press(screen.getByLabelText('退会をキャンセルする'));
   await waitFor(() => expect(screen).toHavePathname('/account'));
   expect(await screen.findByText('umi@example.com')).toBeTruthy();
+});
+
+test('サーバー側の退会成功後に端末情報の削除に失敗したら退会完了の案内を表示する', async () => {
+  const { accountService, session, storage } =
+    await createSignedInAccountTestContext((url, init) => {
+      if (url.endsWith('/v1/me') && init.method === 'GET') {
+        return createJsonResponse(200, account);
+      }
+      if (url.endsWith('/v1/me') && init.method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`unexpected request: ${init.method} ${url}`);
+    });
+  storage.clearError = new Error('keychain unavailable');
+  await renderAccountRouter(accountService, session);
+  await screen.findByText('umi@example.com');
+
+  await fireEvent.press(screen.getByLabelText('退会する'));
+  await screen.findByText('退会の確認');
+  await fireEvent.press(screen.getByLabelText('退会を確定する'));
+
+  expect(
+    await screen.findByTestId('delete-account-local-cleanup-error'),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      '退会は完了しましたが、端末のログイン情報の削除に失敗しました。',
+    ),
+  ).toBeTruthy();
+  expect(session.getSnapshot()).toEqual({ status: 'signedOut', account: null });
 });
 
 test('退会に成功したら本人情報を消し、戻っても表示しない', async () => {

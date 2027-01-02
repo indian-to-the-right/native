@@ -5,7 +5,7 @@ import { AccountService } from '@/account/service';
 import { ApiClient, type FetchInit } from '@/api/client';
 import type { Account, Session } from '@/api/generated/types';
 import { AuthProvider } from '@/auth/AuthProvider';
-import { AuthorizedApiClient } from '@/auth/authorized-client';
+import { createAuthorizedApiClient } from '@/auth/authorized-client';
 import { AuthSession } from '@/auth/session';
 import type { AuthStorage } from '@/auth/storage';
 
@@ -61,21 +61,17 @@ test('アカウント画面から友だち管理へ遷移できる', async () =>
       return new Response(null, { status: 204 });
     });
   const storage: AuthStorage = {
-    load: async () => ({ account, refreshToken: 'refresh-1' }),
+    load: async () => ({ refreshToken: 'refresh-1' }),
     save: async () => {},
     clear: async () => {},
   };
   const authApi = new ApiClient({ serverUrl, fetchImpl: fetchMock });
   const session = new AuthSession(storage, authApi);
   await session.restore();
-  const mainClient = new ApiClient({
+  const authorizedClient = createAuthorizedApiClient(session, {
     serverUrl,
     fetchImpl: fetchMock,
-    getAccessToken: () => session.getAccessToken(),
   });
-  const authorizedClient = new AuthorizedApiClient(mainClient, () =>
-    session.refreshAccessToken(),
-  );
   const accountService = new AccountService(authorizedClient, session);
 
   await renderRouter(

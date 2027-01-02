@@ -1,20 +1,19 @@
-import type { ApiClient } from '@/api/client';
-import { createInvalidResponseError } from '@/api/errors';
-import type { Account, EditAccountInput } from '@/api/generated/types';
-import type { AuthSession } from '@/auth/session';
+import { okAsync, type ResultAsync } from 'neverthrow';
 
-export type AccountApi = Pick<ApiClient, 'request'>;
+import type { ApiClient } from '@/api/client';
+import type { ApiError } from '@/api/errors';
+import type { Account, EditAccountInput } from '@/api/generated/types';
+import type { AuthSession, StorageClearFailedError } from '@/auth/session';
+
+export type AccountApi = Pick<ApiClient, 'request' | 'requestNoContent'>;
 export type AccountSession = Pick<
   AuthSession,
   'updateAccount' | 'clearLocalSession'
 >;
 
-function requireAccountResponse(result: Account | undefined): Account {
-  if (result === undefined) {
-    throw createInvalidResponseError();
-  }
-  return result;
-}
+export type DeleteAccountOutcome =
+  | { status: 'deleted' }
+  | { status: 'deletedWithLocalCleanupError'; error: StorageClearFailedError };
 
 export class AccountService {
   constructor(
@@ -22,32 +21,47 @@ export class AccountService {
     private readonly authSession: AccountSession,
   ) {}
 
-  async getMyAccount(): Promise<Account> {
-    const result = await this.apiClient.request<Account>({
-      method: 'GET',
-      path: '/me',
-    });
-    const account = requireAccountResponse(result);
-    await this.authSession.updateAccount(account);
-    return account;
+  getMyAccount(): ResultAsync<Account, ApiError> {
+    return this.apiClient
+      .request<Account>({
+        method: 'GET',
+        path: '/me',
+      })
+      .map((account) => {
+        this.authSession.updateAccount(account);
+        return account;
+      });
   }
 
-  async updateMyAccount(input: EditAccountInput): Promise<Account> {
-    const result = await this.apiClient.request<Account>({
-      method: 'PATCH',
-      path: '/me',
-      body: input,
-    });
-    const account = requireAccountResponse(result);
-    await this.authSession.updateAccount(account);
-    return account;
+  updateMyAccount(input: EditAccountInput): ResultAsync<Account, ApiError> {
+    return this.apiClient
+      .request<Account>({
+        method: 'PATCH',
+        path: '/me',
+        body: input,
+      })
+      .map((account) => {
+        this.authSession.updateAccount(account);
+        return account;
+      });
   }
 
-  async deleteMyAccount(): Promise<void> {
-    await this.apiClient.request({
-      method: 'DELETE',
-      path: '/me',
-    });
-    await this.authSession.clearLocalSession();
+  deleteMyAccount(): ResultAsync<DeleteAccountOutcome, ApiError> {
+    return this.apiClient
+      .requestNoContent({
+        method: 'DELETE',
+        path: '/me',
+      })
+      .andThen(() =>
+        this.authSession
+          .clearLocalSession()
+          .map((): DeleteAccountOutcome => ({ status: 'deleted' }))
+          .orElse((error) =>
+            okAsync<DeleteAccountOutcome, ApiError>({
+              status: 'deletedWithLocalCleanupError',
+              error,
+            }),
+          ),
+      );
   }
 }

@@ -918,10 +918,9 @@ test('更新したアカウントを保存内容と表示状態へ反映する',
   });
   const updated = { ...account, display_name: 'うみライダー' };
 
-  await session.updateAccount(updated);
+  session.updateAccount(updated);
 
   expect(storage.session).toEqual({
-    account: updated,
     refreshToken: 'refresh-1',
   });
   expect(session.getSnapshot()).toEqual({
@@ -979,21 +978,20 @@ test('表示名の更新とトークン更新が並行しても新しいトー�
     password: 'example-only-password', // gitleaks:allow
   });
 
-  const [token] = await Promise.all([
+  const [refreshResult] = await Promise.all([
     session.refreshAccessToken(),
-    session.updateAccount(updated),
+    Promise.resolve(session.updateAccount(updated)),
   ]);
 
-  expect(token).toBe('access-new');
+  expect(refreshResult.isOk() && refreshResult.value).toBe('access-new');
   expect(storage.session).toEqual({
-    account: updated,
     refreshToken: 'refresh-new',
   });
   expect(session.getAccessToken()).toBe('access-new');
   expect(session.getSnapshot().account).toEqual(updated);
 });
 
-test('端末の保存削除に失敗したらログイン状態と保存内容を残す', async () => {
+test('端末の保存削除に失敗したら Err(StorageClearFailedError) を返し、メモリ上は未ログインにする', async () => {
   const storage = new MemoryAuthStorage();
   const fetchMock = jest
     .fn<Promise<Response>, [string, FetchInit]>()
@@ -1004,15 +1002,23 @@ test('端末の保存削除に失敗したらログイン状態と保存内容�
     email: 'umi@example.com',
     password: 'example-only-password', // gitleaks:allow
   });
+  const clearError = new Error('clear failed');
   storage.clear = async () => {
-    throw new Error('clear failed');
+    throw clearError;
   };
 
-  await expect(session.clearLocalSession()).rejects.toThrow('clear failed');
+  const result = await session.clearLocalSession();
 
+  expect(result.isErr()).toBe(true);
+  if (result.isErr()) {
+    expect(result.error).toEqual({
+      reason: 'storageClearFailed',
+      cause: clearError,
+    });
+  }
   expect(storage.session).not.toBeNull();
-  expect(session.getSnapshot()).toEqual({ status: 'signedIn', account });
-  expect(session.getAccessToken()).toBe('access-1');
+  expect(session.getSnapshot()).toEqual({ status: 'signedOut', account: null });
+  expect(session.getAccessToken()).toBeNull();
 });
 
 test('端末の認証情報だけを消して未ログインに戻す', async () => {
