@@ -13,7 +13,7 @@ import type {
   LocationService,
 } from '@/location/location-service';
 
-import MapScreen from '../src/app/(tabs)/index';
+import { MapScreen } from '../src/app/(tabs)/index';
 
 const mockAnimateToRegion = jest.fn();
 

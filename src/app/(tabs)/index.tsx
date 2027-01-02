@@ -1,16 +1,20 @@
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, {
   type MapPressEvent,
   type MapViewProps,
   Marker,
+  Polyline,
   PROVIDER_GOOGLE,
 } from 'react-native-maps';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { LocationReasonModal } from '@/components/map/LocationReasonModal';
 import { LocationStatusPanel } from '@/components/map/LocationStatusPanel';
 import { MapIcon } from '@/components/map/MapIcon';
+import { RoutePlanner, type RoutePreview } from '@/components/map/RoutePlanner';
 import {
   type Coordinate,
   expoLocationService,
@@ -27,14 +31,19 @@ const DEFAULT_MAP_REGION = {
 
 type MapScreenProps = {
   locationService?: LocationService;
+  canPlanRoute?: boolean;
+  onLogin?: () => void;
 };
 
-export default function MapScreen({
+export function MapScreen({
   locationService = expoLocationService,
+  canPlanRoute = false,
+  onLogin,
 }: MapScreenProps = {}) {
   const mapRef = useRef<MapView>(null);
   const [selectedCoordinate, setSelectedCoordinate] =
     useState<Coordinate | null>(null);
+  const [preview, setPreview] = useState<RoutePreview | null>(null);
   const [isLocationReasonVisible, setIsLocationReasonVisible] = useState(false);
   const {
     locationState,
@@ -67,6 +76,25 @@ export default function MapScreen({
       );
     }
   }, [locationState]);
+
+  function handlePreviewChange(next: RoutePreview | null) {
+    setPreview(next);
+    if (next?.points) {
+      mapRef.current?.fitToCoordinates(next.points, {
+        edgePadding: { top: 245, right: 42, bottom: 80, left: 42 },
+        animated: true,
+      });
+    } else if (next) {
+      mapRef.current?.animateToRegion(
+        {
+          ...next.destination.location,
+          latitudeDelta: 0.05,
+          longitudeDelta: 0.05,
+        },
+        350,
+      );
+    }
+  }
 
   function handleMapPress(event: MapPressEvent) {
     setSelectedCoordinate(event.nativeEvent.coordinate);
@@ -105,7 +133,43 @@ export default function MapScreen({
             pinColor="#dc2626"
           />
         ) : null}
+        {preview ? (
+          <Marker
+            coordinate={preview.destination.location}
+            title={preview.destination.name}
+            pinColor="#dc2626"
+          />
+        ) : null}
+        {preview?.stopover ? (
+          <Marker
+            coordinate={preview.stopover.location}
+            title={preview.stopover.name}
+            pinColor="#ca8a04"
+          />
+        ) : null}
+        {preview?.points ? (
+          <Polyline
+            coordinates={preview.points}
+            strokeColor="#2563eb"
+            strokeWidth={5}
+          />
+        ) : null}
       </MapView>
+      {isGoogleMapsConfigured && canPlanRoute ? (
+        <RoutePlanner
+          origin={locationState.coordinate}
+          preview={preview}
+          onPreviewChange={handlePreviewChange}
+        />
+      ) : isGoogleMapsConfigured && onLogin ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onLogin}
+          style={styles.loginButton}
+        >
+          <Text style={styles.recenterLabel}>目的地検索にはログイン</Text>
+        </Pressable>
+      ) : null}
       {locationState.status === 'permissionRequired' ? (
         <Pressable
           testID="map-request-location-button"
@@ -146,9 +210,28 @@ export default function MapScreen({
   );
 }
 
+export default function HomeMap() {
+  const { account, status } = useAuth();
+  return (
+    <MapScreen
+      key={account?.id ?? 'guest'}
+      canPlanRoute={status === 'signedIn'}
+      onLogin={status === 'signedOut' ? () => router.push('/login') : undefined}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  loginButton: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    padding: 12,
+    backgroundColor: '#fff',
+    borderRadius: 10,
   },
   recenterButton: {
     position: 'absolute',
