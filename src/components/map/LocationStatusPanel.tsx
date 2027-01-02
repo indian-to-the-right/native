@@ -5,6 +5,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapIcon } from '@/components/map/MapIcon';
 import type { CurrentLocationState } from '@/location/location-service';
@@ -25,9 +26,12 @@ export function LocationStatusPanel({
   onOpenAppSettings,
   onOpenLocationSettings,
 }: LocationStatusPanelProps) {
+  const insets = useSafeAreaInsets();
+  const panelStyle = [styles.statusPanel, { top: insets.top + spacing.lg }];
+
   if (locationState.status === 'locating') {
     return (
-      <View testID="location-status-locating" style={styles.statusPanel}>
+      <View testID="location-status-locating" style={panelStyle}>
         <View style={styles.statusRow}>
           <ActivityIndicator color={colors.text} />
           <Text style={styles.statusText}>現在地を取得中</Text>
@@ -38,7 +42,7 @@ export function LocationStatusPanel({
 
   if (locationState.status === 'unavailable') {
     return (
-      <View testID="location-status-unavailable" style={styles.statusPanel}>
+      <View testID="location-status-unavailable" style={panelStyle}>
         <View style={styles.statusRow}>
           <MapIcon
             ios="exclamationmark.circle.fill"
@@ -65,7 +69,7 @@ export function LocationStatusPanel({
 
   if (locationState.status === 'permissionDenied') {
     return (
-      <View testID="location-status-denied" style={styles.statusPanel}>
+      <View testID="location-status-denied" style={panelStyle}>
         <View style={styles.statusRow}>
           <MapIcon
             ios="exclamationmark.triangle.fill"
@@ -119,10 +123,7 @@ export function LocationStatusPanel({
 
   if (locationState.status === 'servicesDisabled') {
     return (
-      <View
-        testID="location-status-services-disabled"
-        style={styles.statusPanel}
-      >
+      <View testID="location-status-services-disabled" style={panelStyle}>
         <View style={styles.statusRow}>
           <MapIcon
             ios="exclamationmark.triangle.fill"
@@ -163,7 +164,6 @@ export function LocationStatusPanel({
 const styles = StyleSheet.create({
   statusPanel: {
     position: 'absolute',
-    top: spacing.lg,
     left: spacing.lg,
     right: spacing.lg,
     gap: spacing.sm,

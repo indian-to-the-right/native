@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   type AccountService,
@@ -187,166 +188,178 @@ export default function AccountScreen({
   }
 
   return (
-    <ScreenBody>
-      {status === 'loading' ? <ActivityIndicator /> : null}
-      {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
-      {status === 'signedOut' ? (
-        <View style={styles.section}>
-          <Text testID="account-signed-out" style={styles.description}>
-            ログインしていません。
-          </Text>
-          <Link href="/login" asChild>
-            <Pressable style={styles.link} accessibilityRole="link">
-              <Text style={styles.linkLabel}>ログイン</Text>
-            </Pressable>
-          </Link>
-          <Link href="/register" asChild>
-            <Pressable style={styles.link} accessibilityRole="link">
-              <Text style={styles.linkLabel}>新規登録</Text>
-            </Pressable>
-          </Link>
-        </View>
-      ) : null}
-      {status === 'signedIn' ? (
-        <View testID="account-signed-in" style={styles.section}>
-          {isLoadingAccount && !account ? <ActivityIndicator /> : null}
-          {accountLoadError ? (
-            <>
-              <Text testID="account-load-error" style={styles.error}>
-                {accountLoadError}
-              </Text>
-              <Pressable
-                testID="account-reload"
-                style={styles.link}
-                onPress={() => void loadAccount()}
-                accessibilityRole="button"
-                accessibilityLabel="本人情報を再読み込みする"
-              >
-                <Text style={styles.linkLabel}>再読み込み</Text>
+    <SafeAreaView
+      style={styles.container}
+      edges={Platform.OS === 'android' ? ['top'] : []}
+    >
+      <ScreenBody>
+        {status === 'loading' ? <ActivityIndicator /> : null}
+        {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
+        {status === 'signedOut' ? (
+          <View style={styles.section}>
+            <Text testID="account-signed-out" style={styles.description}>
+              ログインしていません。
+            </Text>
+            <Link href="/login" asChild>
+              <Pressable style={styles.link} accessibilityRole="link">
+                <Text style={styles.linkLabel}>ログイン</Text>
               </Pressable>
-            </>
-          ) : null}
-          {account ? (
-            <View style={styles.accountCard}>
-              <Pressable
-                testID="account-display-name"
-                onPress={openDisplayNameDialog}
-                accessibilityRole="button"
-                accessibilityLabel="表示名を変更"
-                style={styles.nameRow}
-              >
-                <Text testID="account-display-name-text" style={styles.name}>
-                  {account.display_name}
+            </Link>
+            <Link href="/register" asChild>
+              <Pressable style={styles.link} accessibilityRole="link">
+                <Text style={styles.linkLabel}>新規登録</Text>
+              </Pressable>
+            </Link>
+          </View>
+        ) : null}
+        {status === 'signedIn' ? (
+          <View testID="account-signed-in" style={styles.section}>
+            {isLoadingAccount && !account ? <ActivityIndicator /> : null}
+            {accountLoadError ? (
+              <>
+                <Text testID="account-load-error" style={styles.error}>
+                  {accountLoadError}
                 </Text>
-                <Text style={styles.editIcon}>✎</Text>
-              </Pressable>
-              <Text testID="account-handle" style={styles.description}>
-                @{account.handle}
-              </Text>
-              <Text testID="account-email" style={styles.description}>
-                {account.email}
-              </Text>
+                <Pressable
+                  testID="account-reload"
+                  style={styles.link}
+                  onPress={() => void loadAccount()}
+                  accessibilityRole="button"
+                  accessibilityLabel="本人情報を再読み込みする"
+                >
+                  <Text style={styles.linkLabel}>再読み込み</Text>
+                </Pressable>
+              </>
+            ) : null}
+            {account ? (
+              <View style={styles.accountCard}>
+                <Pressable
+                  testID="account-display-name"
+                  onPress={openDisplayNameDialog}
+                  accessibilityRole="button"
+                  accessibilityLabel="表示名を変更"
+                  style={styles.nameRow}
+                >
+                  <Text testID="account-display-name-text" style={styles.name}>
+                    {account.display_name}
+                  </Text>
+                  <Text style={styles.editIcon}>✎</Text>
+                </Pressable>
+                <Text testID="account-handle" style={styles.description}>
+                  @{account.handle}
+                </Text>
+                <Text testID="account-email" style={styles.description}>
+                  {account.email}
+                </Text>
+              </View>
+            ) : null}
+            <View style={styles.menu}>
+              <Link href="/friends" asChild>
+                <Pressable
+                  testID="account-friends-link"
+                  style={StyleSheet.flatten([styles.row, styles.rowLast])}
+                  accessibilityRole="link"
+                >
+                  <Text style={styles.rowLabel}>友だち管理</Text>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+              </Link>
             </View>
-          ) : null}
-          <View style={styles.menu}>
-            <Link href="/friends" asChild>
+            <View style={styles.menu}>
               <Pressable
-                testID="account-friends-link"
-                style={StyleSheet.flatten([styles.row, styles.rowLast])}
-                accessibilityRole="link"
+                testID="account-logout"
+                style={styles.row}
+                onPress={handleLogout}
+                disabled={isLoggingOut}
+                accessibilityRole="button"
+                accessibilityLabel="ログアウトする"
               >
-                <Text style={styles.rowLabel}>友だち管理</Text>
-                <Text style={styles.chevron}>›</Text>
+                <Text style={styles.rowLabel}>ログアウト</Text>
+                {isLoggingOut ? (
+                  <ActivityIndicator color={colors.text} />
+                ) : null}
               </Pressable>
-            </Link>
+              <Link href="/delete-account" asChild>
+                <Pressable
+                  testID="account-delete-link"
+                  style={StyleSheet.flatten([styles.row, styles.rowLast])}
+                  accessibilityRole="link"
+                  accessibilityLabel="退会する"
+                >
+                  <Text style={styles.dangerLabel}>退会する</Text>
+                </Pressable>
+              </Link>
+            </View>
           </View>
-          <View style={styles.menu}>
-            <Pressable
-              testID="account-logout"
-              style={styles.row}
-              onPress={handleLogout}
-              disabled={isLoggingOut}
-              accessibilityRole="button"
-              accessibilityLabel="ログアウトする"
-            >
-              <Text style={styles.rowLabel}>ログアウト</Text>
-              {isLoggingOut ? <ActivityIndicator color={colors.text} /> : null}
-            </Pressable>
-            <Link href="/delete-account" asChild>
-              <Pressable
-                testID="account-delete-link"
-                style={StyleSheet.flatten([styles.row, styles.rowLast])}
-                accessibilityRole="link"
-                accessibilityLabel="退会する"
-              >
-                <Text style={styles.dangerLabel}>退会する</Text>
-              </Pressable>
-            </Link>
-          </View>
-        </View>
-      ) : null}
-      <Modal
-        visible={isEditingDisplayName}
-        transparent
-        animationType="fade"
-        onRequestClose={closeDisplayNameDialog}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        ) : null}
+        <Modal
+          visible={isEditingDisplayName}
+          transparent
+          animationType="fade"
+          onRequestClose={closeDisplayNameDialog}
         >
-          <View testID="account-display-name-dialog" style={styles.modalCard}>
-            <Text style={styles.modalTitle}>表示名を変更</Text>
-            <TextInput
-              testID="account-display-name-input"
-              style={styles.input}
-              value={displayName}
-              onChangeText={setDisplayName}
-              onSubmitEditing={handleSaveDisplayName}
-              returnKeyType="done"
-              autoCapitalize="none"
-              accessibilityLabel="表示名"
-            />
-            {displayNameErrors.display_name ? (
-              <Text style={styles.error}>{displayNameErrors.display_name}</Text>
-            ) : null}
-            {displayNameErrors.form ? (
-              <Text style={styles.error}>{displayNameErrors.form}</Text>
-            ) : null}
-            <View style={styles.modalActions}>
-              <Pressable
-                testID="account-display-name-cancel"
-                style={styles.cancelButton}
-                onPress={closeDisplayNameDialog}
-                disabled={isSavingDisplayName}
-                accessibilityRole="button"
-                accessibilityLabel="表示名の変更をキャンセルする"
-              >
-                <Text style={styles.cancelLabel}>キャンセル</Text>
-              </Pressable>
-              <Pressable
-                testID="account-display-name-save"
-                style={styles.saveButton}
-                onPress={handleSaveDisplayName}
-                disabled={isSavingDisplayName}
-                accessibilityRole="button"
-                accessibilityLabel="表示名を保存する"
-              >
-                {isSavingDisplayName ? (
-                  <ActivityIndicator color={colors.primaryButtonText} />
-                ) : (
-                  <Text style={styles.saveLabel}>保存</Text>
-                )}
-              </Pressable>
+          <KeyboardAvoidingView
+            style={styles.modalOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View testID="account-display-name-dialog" style={styles.modalCard}>
+              <Text style={styles.modalTitle}>表示名を変更</Text>
+              <TextInput
+                testID="account-display-name-input"
+                style={styles.input}
+                value={displayName}
+                onChangeText={setDisplayName}
+                onSubmitEditing={handleSaveDisplayName}
+                returnKeyType="done"
+                autoCapitalize="none"
+                accessibilityLabel="表示名"
+              />
+              {displayNameErrors.display_name ? (
+                <Text style={styles.error}>
+                  {displayNameErrors.display_name}
+                </Text>
+              ) : null}
+              {displayNameErrors.form ? (
+                <Text style={styles.error}>{displayNameErrors.form}</Text>
+              ) : null}
+              <View style={styles.modalActions}>
+                <Pressable
+                  testID="account-display-name-cancel"
+                  style={styles.cancelButton}
+                  onPress={closeDisplayNameDialog}
+                  disabled={isSavingDisplayName}
+                  accessibilityRole="button"
+                  accessibilityLabel="表示名の変更をキャンセルする"
+                >
+                  <Text style={styles.cancelLabel}>キャンセル</Text>
+                </Pressable>
+                <Pressable
+                  testID="account-display-name-save"
+                  style={styles.saveButton}
+                  onPress={handleSaveDisplayName}
+                  disabled={isSavingDisplayName}
+                  accessibilityRole="button"
+                  accessibilityLabel="表示名を保存する"
+                >
+                  {isSavingDisplayName ? (
+                    <ActivityIndicator color={colors.primaryButtonText} />
+                  ) : (
+                    <Text style={styles.saveLabel}>保存</Text>
+                  )}
+                </Pressable>
+              </View>
             </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-    </ScreenBody>
+          </KeyboardAvoidingView>
+        </Modal>
+      </ScreenBody>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   section: {
     gap: spacing.lg,
   },

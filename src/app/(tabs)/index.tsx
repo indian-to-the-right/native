@@ -7,6 +7,7 @@ import MapView, {
   Marker,
   PROVIDER_GOOGLE,
 } from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LocationReasonModal } from '@/components/map/LocationReasonModal';
 import { LocationStatusPanel } from '@/components/map/LocationStatusPanel';
@@ -33,6 +34,7 @@ type MapScreenProps = {
 export default function MapScreen({
   locationService = expoLocationService,
 }: MapScreenProps = {}) {
+  const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView>(null);
   const [selectedCoordinate, setSelectedCoordinate] =
     useState<Coordinate | null>(null);
@@ -110,7 +112,10 @@ export default function MapScreen({
       {locationState.status === 'permissionRequired' ? (
         <Pressable
           testID="map-request-location-button"
-          style={styles.recenterButton}
+          style={[
+            styles.recenterButton,
+            { bottom: insets.bottom + spacing.lg },
+          ]}
           onPress={() => setIsLocationReasonVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="現在地を使う"
@@ -122,7 +127,10 @@ export default function MapScreen({
       {locationState.status === 'available' ? (
         <Pressable
           testID="map-recenter-button"
-          style={styles.recenterButton}
+          style={[
+            styles.recenterButton,
+            { bottom: insets.bottom + spacing.lg },
+          ]}
           onPress={handleRecenter}
           accessibilityRole="button"
           accessibilityLabel="現在地に戻る"
@@ -154,7 +162,6 @@ const styles = StyleSheet.create({
   recenterButton: {
     position: 'absolute',
     right: spacing.lg,
-    bottom: spacing.xxl,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
